@@ -1,9 +1,10 @@
 import type { CurrentUser, EmployeeProgress } from "@moch/contracts";
 import { Avatar, Card, Chip, IllustratedAvatar, ProgressBar, SectionHeader } from "@moch/ui";
-import { Award, Building2, ChevronLeft, Mail, MapPin, Medal, Phone } from "lucide-react";
+import { Award, Building2, ChevronLeft, Mail, MapPin, Medal, Phone, Users } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ProfileAbout } from "@/components/ProfileAbout";
 import { ProfileActions } from "@/components/ProfileActions";
+import { AskMeAboutEditor } from "@/components/theme/AskMeAboutEditor";
 import { Link } from "@/i18n/routing";
 import { serverFetchOrLogin } from "@/lib/api";
 import { xpText } from "@/components/my-world/progress";
@@ -27,6 +28,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ locale
   const tSettings = await getTranslations("settings");
   const tProfile = await getTranslations("profile");
   const tWorld = await getTranslations("myWorld");
+  const tTheme = await getTranslations("theme");
   const [user, progress] = await Promise.all([
     serverFetchOrLogin<CurrentUser>("/auth/me", locale),
     serverFetchOrLogin<EmployeeProgress>("/me/progress", locale),
@@ -85,6 +87,8 @@ export default async function ProfilePage({ params }: { params: Promise<{ locale
 
       <ProfileAbout bio={user.bio} phone={user.phone} />
 
+      <AskMeAboutEditor />
+
       <section>
         <SectionHeader title="פרטים" />
         <Card className="divide-y divide-line">
@@ -130,6 +134,25 @@ export default async function ProfilePage({ params }: { params: Promise<{ locale
         )}
       </section>
 
+      {progress.themeMemories.length ? (
+        <section>
+          <SectionHeader title={tTheme("memories.title")} />
+          <ul className="flex flex-wrap gap-2">
+            {progress.themeMemories.map((memory) => (
+              <li key={memory.month}>
+                <Chip className="gap-1.5 bg-brand-soft text-brand">
+                  <Users aria-hidden="true" className="size-3.5" />
+                  {tTheme("memories.item", {
+                    name: locale === "en" ? memory.nameEn : memory.nameHe,
+                    month: monthName(memory.month, locale),
+                  })}
+                </Chip>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       <section>
         <SectionHeader title={tProfile("recognition")} />
         {progress.recognitions.length === 0 ? (
@@ -156,6 +179,15 @@ export default async function ProfilePage({ params }: { params: Promise<{ locale
         )}
       </section>
     </div>
+  );
+}
+
+/** "2026-12" → "דצמבר 2026". */
+function monthName(month: string, locale: string): string {
+  const [year, index] = month.split("-").map(Number);
+  if (!year || !index) return month;
+  return new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "he-IL", { month: "long", year: "numeric", timeZone: "UTC" }).format(
+    new Date(Date.UTC(year, index - 1, 15)),
   );
 }
 

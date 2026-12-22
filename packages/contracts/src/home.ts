@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MonthlyThemeSectionDataSchema } from "./theme";
 import { UserSummarySchema } from "./user";
 
 /**
@@ -24,6 +25,7 @@ export const HomeSectionTypeSchema = z.enum([
   "TRAININGS",
   "BIRTHDAYS",
   "RECOGNITION",
+  "MONTHLY_THEME",
 ]);
 export type HomeSectionType = z.infer<typeof HomeSectionTypeSchema>;
 
@@ -62,6 +64,8 @@ export const EventCardSchema = z.object({
   imageUrl: z.string().nullable(),
   attendeeCount: z.number(),
   isRegistered: z.boolean(),
+  /** Two or more partner units: a joint session ("מפגש משותף"). */
+  isJoint: z.boolean().default(false),
 });
 
 export const ProjectCardSchema = z.object({
@@ -75,6 +79,8 @@ export const ProjectCardSchema = z.object({
   progress: z.number().min(0).max(100),
   housingUnits: z.number().nullable(),
   imageUrl: z.string().nullable(),
+  /** Names of the units working on it beyond its district. */
+  partners: z.array(z.string()).default([]),
 });
 
 export const KeyNumberSchema = z.object({
@@ -104,6 +110,7 @@ export const TrainingCardSchema = z.object({
   format: z.enum(["ONLINE", "IN_PERSON", "HYBRID"]),
   seatsLeft: z.number().nullable(),
   isRegistered: z.boolean(),
+  isJoint: z.boolean().default(false),
 });
 
 export const BirthdaySchema = z.object({
@@ -122,6 +129,7 @@ export const BadgeSchema = z.object({
     "VOLUNTEER",
     "MENTOR",
     "TOP_CONTRIBUTOR",
+    "BRIDGE_BUILDER",
   ]),
   nameHe: z.string(),
   nameEn: z.string(),
@@ -135,6 +143,11 @@ export const RecognitionCardSchema = z.object({
   badge: BadgeSchema,
   reason: z.string(),
   awardedAt: z.string(),
+  /** Who said thank you. Null for a thanks without a giver (older rows). */
+  giver: UserSummarySchema.nullable().default(null),
+  /** Set only when the thanks crossed a unit line: "מאגף התכנון למחוז חיפה". */
+  fromUnit: z.string().nullable().default(null),
+  toUnit: z.string().nullable().default(null),
 });
 
 export const CeoMessageSchema = z.object({
@@ -234,6 +247,11 @@ export const HomeSectionSchema = z.discriminatedUnion("type", [
     ...sectionBase,
     type: z.literal("RECOGNITION"),
     data: z.object({ items: z.array(RecognitionCardSchema) }),
+  }),
+  z.object({
+    ...sectionBase,
+    type: z.literal("MONTHLY_THEME"),
+    data: MonthlyThemeSectionDataSchema,
   }),
 ]);
 export type HomeSection = z.infer<typeof HomeSectionSchema>;

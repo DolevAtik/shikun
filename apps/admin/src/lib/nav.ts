@@ -16,12 +16,14 @@ import {
   Shield,
   ScrollText,
   Target,
+  Puzzle,
   type LucideIcon,
 } from "lucide-react";
 
 export type NavSectionId =
   | "dashboard"
   | "home"
+  | "monthTheme"
   | "content"
   | "community"
   | "districts"
@@ -55,6 +57,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
   // What employees see first: section order, and the numbers, projects and
   // weekly summary those sections show. The API gate is `feeds:manage`.
   { id: "home", href: "/home-screen", icon: House, permissions: ["feeds:manage"] },
+  // The monthly theme: content editors, HR and admins (`theme:manage`).
+  { id: "monthTheme", href: "/month-theme", icon: Puzzle, permissions: ["theme:manage"] },
   { id: "content", href: "/content", icon: FileText, permissions: ["content:edit", "content:manage"] },
   // Moderation is Ministry-wide, so it needs `content:manage` — the same people
   // the employee app lets delete any comment.

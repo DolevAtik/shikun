@@ -22,6 +22,8 @@ import { BADGE_META } from "../home/badges";
 import { jerusalemDay } from "../world/world-dates";
 import { type Act, anniversary, compute, departmentHistory, monthFloor, monthOf, monthsBack, recapCounts } from "./compute";
 import { RecognitionService } from "./recognition.service";
+import { isJoint, unitKey } from "../theme/cross-unit";
+import { ThemeService } from "../theme/theme.service";
 import { readMinutes, RULES, worldForChannel, xpForLevel } from "./rules";
 
 const REGISTRABLE = ["EVENT", "TRAINING"] as const;
@@ -42,11 +44,12 @@ export class ProgressionService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly recognition: RecognitionService,
+    private readonly themes: ThemeService,
   ) {}
 
   async get(viewer: ViewerScope): Promise<EmployeeProgress> {
     const now = new Date();
-    const [acts, world, user, recognitions, giving, department, bookings] = await Promise.all([
+    const [acts, world, user, recognitions, giving, department, bookings, theme, themeMemories] = await Promise.all([
       this.actsFor([viewer.userId]),
       this.prisma.employeeWorld.findUnique({
         where: { userId: viewer.userId },
@@ -57,9 +60,13 @@ export class ProgressionService {
       this.recognition.giving(viewer.userId, now),
       this.departmentQuest(viewer, now),
       this.bookingsFor(viewer.userId, now),
+      this.themes.progressFor(viewer, now),
+      this.themes.memories(viewer, now),
     ]);
     const mine = acts.get(viewer.userId) ?? [];
     const computed = compute(mine, now);
+    // Taking part in a monthly theme opens the "mosaic" backdrop, for good.
+    const mosaicBackdrop = themeMemories.length > 0;
     const chosen = isWorld(world?.chosenWorld) ? world.chosenWorld : null;
     const profileComplete = bioCounts(user?.bio);
     const missions = await this.missionsFor(viewer, mine, now, { chosen, profileComplete });
@@ -88,9 +95,12 @@ export class ProgressionService {
       rules: ProgressActSchema.options.map((act) => ({ act, xp: RULES.xp[act] })),
       bookings,
       giving,
-      avatar: avatarStyle(world, computed.level.level),
+      avatar: avatarStyle(world, computed.level.level, mosaicBackdrop),
       moment: anniversary(user?.startedAt ?? null, now),
       profileComplete,
+      theme,
+      themeMemories,
+      mosaicBackdrop,
     };
   }
 
@@ -141,11 +151,18 @@ export class ProgressionService {
   async recap(viewer: ViewerScope, requested?: string): Promise<MonthlyRecap> {
     const now = new Date();
     const current = monthOf(now);
+    const COUNTERPART = { departmentId: true, districtId: true } as const;
     const [acts, user, received, given] = await Promise.all([
       this.actsFor([viewer.userId]),
       this.prisma.user.findUnique({ where: { id: viewer.userId }, select: { createdAt: true } }),
-      this.prisma.recognition.findMany({ where: { recipientId: viewer.userId }, select: { awardedAt: true } }),
-      this.prisma.recognition.findMany({ where: { giverId: viewer.userId }, select: { awardedAt: true } }),
+      this.prisma.recognition.findMany({
+        where: { recipientId: viewer.userId },
+        select: { awardedAt: true, crossUnit: true, giver: { select: COUNTERPART } },
+      }),
+      this.prisma.recognition.findMany({
+        where: { giverId: viewer.userId },
+        select: { awardedAt: true, crossUnit: true, recipient: { select: COUNTERPART } },
+      }),
     ]);
     const mine = acts.get(viewer.userId) ?? [];
 
@@ -169,8 +186,51 @@ export class ProgressionService {
       ...counts,
       recognitionsReceived: inMonth(received),
       recognitionsGiven: inMonth(given),
+      units: await this.unitsWorkedWith(viewer, mine, month, received, given),
       months,
     };
+  }
+
+  /**
+   * "עבדת החודש עם X יחידות": distinct other units among the partners of what
+   * the viewer read or registered for this month, and the counterparts of
+   * cross-unit thanks. The viewer's own units do not count.
+   */
+  private async unitsWorkedWith(
+    viewer: ViewerScope,
+    acts: Act[],
+    month: string,
+    received: { awardedAt: Date; crossUnit: boolean; giver: { departmentId: string | null; districtId: string | null } | null }[],
+    given: { awardedAt: Date; crossUnit: boolean; recipient: { departmentId: string | null; districtId: string | null } }[],
+  ): Promise<number> {
+    const ids = acts.filter((act) => act.contentItemId && monthOf(act.at) === month).map((act) => act.contentItemId!);
+    const items = ids.length
+      ? await this.prisma.contentItem.findMany({
+          where: { id: { in: ids } },
+          select: { partnerDepartmentIds: true, partnerDistrictIds: true },
+        })
+      : [];
+    const units = new Set<string>();
+    const add = (kind: "department" | "district", id: string | null) => {
+      if (!id) return;
+      if ((kind === "department" && id === viewer.departmentId) || (kind === "district" && id === viewer.districtId)) return;
+      units.add(unitKey(kind, id));
+    };
+    for (const item of items) {
+      if (!isJoint(item)) continue;
+      item.partnerDepartmentIds.forEach((id) => add("department", id));
+      item.partnerDistrictIds.forEach((id) => add("district", id));
+    }
+    const people = [
+      ...received.filter((row) => row.crossUnit && monthOf(row.awardedAt) === month).map((row) => row.giver),
+      ...given.filter((row) => row.crossUnit && monthOf(row.awardedAt) === month).map((row) => row.recipient),
+    ];
+    for (const person of people) {
+      if (!person) continue;
+      add("district", person.districtId);
+      add("department", person.departmentId);
+    }
+    return units.size;
   }
 
   async register(viewer: ViewerScope, contentItemId: string): Promise<EmployeeProgress> {
@@ -281,10 +341,16 @@ export class ProgressionService {
     input: { avatarBackdrop?: AvatarBackdrop; avatarOutfit?: AvatarOutfit },
   ): Promise<void> {
     if (input.avatarBackdrop === undefined && input.avatarOutfit === undefined) return;
+    if (input.avatarBackdrop === "mosaic") {
+      // Not a level unlock: the keepsake of taking part in a monthly theme.
+      const memories = await this.themes.memories(viewer);
+      if (memories.length === 0) throw new BadRequestException("רקע הפסיפס נפתח בהשתתפות בנושא החודשי");
+      if (input.avatarOutfit === undefined) return;
+    }
     const acts = (await this.actsFor([viewer.userId])).get(viewer.userId) ?? [];
     const level = compute(acts).level.level;
     const opens = (id: "backdrop" | "outfit") => RULES.unlocks.find((unlock) => unlock.id === id)!.level;
-    if (input.avatarBackdrop !== undefined && level < opens("backdrop")) {
+    if (input.avatarBackdrop !== undefined && input.avatarBackdrop !== "mosaic" && level < opens("backdrop")) {
       throw new BadRequestException(`הרקע נפתח ברמה ${opens("backdrop")}`);
     }
     if (input.avatarOutfit !== undefined && level < opens("outfit")) {
@@ -444,6 +510,9 @@ export class ProgressionService {
   ): Promise<Mission[]> {
     const perKind = options.perKind ?? 1;
     const done = acts.flatMap((act) => (act.contentItemId ? [act.contentItemId] : []));
+    // While a monthly theme is live, its content and joint sessions come first.
+    // The XP stays what the act already earns — a theme adds no XP of its own.
+    const theme = await this.themes.liveFor(viewer, now);
     const visible = audienceWhere(viewer) as Prisma.ContentItemWhereInput;
 
     const [posts, follows, trainings, events] = await Promise.all([
@@ -455,6 +524,7 @@ export class ProgressionService {
           id: true,
           title: true,
           body: true,
+          tags: { select: { slug: true } },
           feedPost: { select: { channelId: true, channel: { select: { slug: true } } } },
         },
       }),
@@ -467,6 +537,8 @@ export class ProgressionService {
           id: true,
           title: true,
           training: { select: { startsAt: true, format: true, capacity: true } },
+          partnerDepartmentIds: true,
+          partnerDistrictIds: true,
           _count: { select: { registrations: true } },
         },
       }),
@@ -478,10 +550,14 @@ export class ProgressionService {
           id: true,
           title: true,
           event: { select: { startsAt: true, location: true, isOnline: true, capacity: true } },
+          partnerDepartmentIds: true,
+          partnerDistrictIds: true,
           _count: { select: { registrations: true } },
         },
       }),
     ]);
+    const jointFirst = <T extends { partnerDepartmentIds: string[]; partnerDistrictIds: string[] }>(rows: T[]) =>
+      theme ? [...rows].sort((a, b) => Number(isJoint(b)) - Number(isJoint(a))) : rows;
 
     const seats = (capacity: number | null, taken: number) => (capacity === null ? null : Math.max(0, capacity - taken));
 
@@ -491,8 +567,11 @@ export class ProgressionService {
     const ranked = posts
       .map((post, index) => {
         const world = worldForChannel(post.feedPost?.channel.slug ?? "");
+        const themed = theme?.tagSlug ? post.tags.some((tag) => tag.slug === theme.tagSlug) : false;
         const score =
-          (post.feedPost && followed.has(post.feedPost.channelId) ? 2 : 0) + (world === options.chosen ? 1 : 0);
+          (themed ? 4 : 0) +
+          (post.feedPost && followed.has(post.feedPost.channelId) ? 2 : 0) +
+          (world === options.chosen ? 1 : 0);
         return { post, world, score, index };
       })
       .filter((entry) => !options.world || entry.world === options.world)
@@ -528,7 +607,7 @@ export class ProgressionService {
             seatsLeft: null,
           },
         ];
-    const trainingMissions: Mission[] = trainings
+    const trainingMissions: Mission[] = jointFirst(trainings)
       .map((item) => ({ item, left: seats(item.training!.capacity, item._count.registrations) }))
       .filter(({ left }) => left === null || left > 0)
       .slice(0, perKind)
@@ -544,7 +623,7 @@ export class ProgressionService {
         place: item.training!.format,
         seatsLeft: left,
       }));
-    const eventMissions: Mission[] = events
+    const eventMissions: Mission[] = jointFirst(events)
       .map((item) => ({ item, left: seats(item.event!.capacity, item._count.registrations) }))
       .filter(({ left }) => left === null || left > 0)
       .slice(0, perKind)
@@ -569,8 +648,13 @@ export class ProgressionService {
       where: { recipientId: userId },
       orderBy: { awardedAt: "desc" },
       take: 20,
-      include: { giver: { select: { firstName: true, lastName: true, title: true } } },
+      include: {
+        giver: { select: { firstName: true, lastName: true, title: true, district: true, department: true } },
+        recipient: { select: { district: true, department: true } },
+      },
     });
+    const unitName = (person: { district: { nameHe: string } | null; department: { nameHe: string } | null }) =>
+      person.district?.nameHe ?? person.department?.nameHe ?? null;
     return rows.map((row) => {
       const badge = BADGE_META[row.badge];
       return {
@@ -583,6 +667,7 @@ export class ProgressionService {
         giverName: row.giver ? `${row.giver.firstName} ${row.giver.lastName}` : null,
         giverTitle: row.giver?.title ?? null,
         awardedAt: row.awardedAt.toISOString(),
+        giverUnit: row.crossUnit && row.giver && unitName(row.giver) !== unitName(row.recipient) ? unitName(row.giver) : null,
       };
     });
   }
@@ -651,10 +736,14 @@ function bioCounts(bio: string | null | undefined): boolean {
 function avatarStyle(
   world: { avatarBackdrop: string | null; avatarOutfit: string | null } | null,
   level: number,
+  mosaicBackdrop = false,
 ): EmployeeProgress["avatar"] {
   const opens = (id: "backdrop" | "outfit") => RULES.unlocks.find((unlock) => unlock.id === id)!.level;
   const backdrop = RULES.avatar.backdrops.find((value) => value === world?.avatarBackdrop);
   const outfit = RULES.avatar.outfits.find((value) => value === world?.avatarOutfit);
+  if (world?.avatarBackdrop === "mosaic" && mosaicBackdrop) {
+    return { backdrop: "mosaic", outfit: outfit && level >= opens("outfit") ? outfit : RULES.avatar.outfits[0]! };
+  }
   return {
     backdrop: backdrop && level >= opens("backdrop") ? backdrop : RULES.avatar.backdrops[0]!,
     outfit: outfit && level >= opens("outfit") ? outfit : RULES.avatar.outfits[0]!,

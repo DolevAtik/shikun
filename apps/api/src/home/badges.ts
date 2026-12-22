@@ -51,4 +51,10 @@ export const BADGE_META: Record<BadgeKey, Badge> = {
     nameEn: "Top Contributor",
     color: "var(--brand-blue)",
   },
+  BRIDGE_BUILDER: {
+    key: "BRIDGE_BUILDER",
+    nameHe: "בונה גשרים",
+    nameEn: "Bridge Builder",
+    color: "var(--accent-teal)",
+  },
 };

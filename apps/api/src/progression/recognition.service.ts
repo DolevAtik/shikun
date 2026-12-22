@@ -4,6 +4,7 @@ import { PrismaService } from "../common/prisma/prisma.service";
 import { BADGE_META } from "../home/badges";
 import { initialsOf } from "../users/user.mapper";
 import { jerusalemDay, sundayOf } from "../world/world-dates";
+import { isCrossUnit } from "../theme/cross-unit";
 import { RULES } from "./rules";
 
 const DAY_MS = 86_400_000;
@@ -50,10 +51,11 @@ export class RecognitionService {
   async give(giverId: string, input: GiveRecognition, now = new Date()): Promise<void> {
     if (input.recipientId === giverId) throw new BadRequestException("הוקרה נותנים לעמית/ה, לא לעצמך");
 
-    const recipient = await this.prisma.user.findFirst({
-      where: { id: input.recipientId, isActive: true },
-      select: { id: true },
-    });
+    const UNIT = { departmentId: true, districtId: true, organizationId: true } as const;
+    const [recipient, giver] = await Promise.all([
+      this.prisma.user.findFirst({ where: { id: input.recipientId, isActive: true }, select: { id: true, ...UNIT } }),
+      this.prisma.user.findUnique({ where: { id: giverId }, select: UNIT }),
+    ]);
     if (!recipient) throw new NotFoundException("העמית/ה לא נמצא/ה");
 
     // Eight days back covers any Jerusalem week; the day compare is exact.
@@ -71,25 +73,41 @@ export class RecognitionService {
     }
 
     await this.prisma.recognition.create({
-      data: { recipientId: input.recipientId, giverId, badge: input.badge, reason: input.reason.trim(), awardedAt: now },
+      data: {
+        recipientId: input.recipientId,
+        giverId,
+        badge: input.badge,
+        reason: input.reason.trim(),
+        awardedAt: now,
+        // A snapshot: a later move between units does not rewrite it.
+        crossUnit: giver ? isCrossUnit(giver, recipient) : false,
+      },
     });
   }
 
-  /** Active colleagues whose name matches, for the picker. Never the viewer. */
-  async colleagues(viewerId: string, query: string): Promise<Colleague[]> {
+  /**
+   * Active colleagues whose name — or a topic they chose to share — matches,
+   * for the picker. Never the viewer. With `unitIds`, only people in those
+   * departments or districts (the "thank the team" button on a joint story).
+   */
+  async colleagues(viewerId: string, query: string, unitIds: string[] = []): Promise<Colleague[]> {
     const words = query.trim().split(/\s+/).filter(Boolean).slice(0, 3);
-    if (words.join("").length < 2) return [];
+    if (words.join("").length < 2 && unitIds.length === 0) return [];
 
     const rows = await this.prisma.user.findMany({
       where: {
         isActive: true,
         id: { not: viewerId },
-        AND: words.map((word) => ({
-          OR: [
-            { firstName: { contains: word, mode: "insensitive" as const } },
-            { lastName: { contains: word, mode: "insensitive" as const } },
-          ],
-        })),
+        AND: [
+          ...words.map((word) => ({
+            OR: [
+              { firstName: { contains: word, mode: "insensitive" as const } },
+              { lastName: { contains: word, mode: "insensitive" as const } },
+              { askMeAbout: { has: word } },
+            ],
+          })),
+          ...(unitIds.length ? [{ OR: [{ departmentId: { in: unitIds } }, { districtId: { in: unitIds } }] }] : []),
+        ],
       },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
       take: PICKER_LIMIT,
@@ -100,7 +118,9 @@ export class RecognitionService {
         title: true,
         avatarUrl: true,
         bio: true,
+        askMeAbout: true,
         department: { select: { nameHe: true } },
+        district: { select: { nameHe: true } },
       },
     });
     return rows.map((row) => ({
@@ -110,7 +130,9 @@ export class RecognitionService {
       title: row.title,
       avatarUrl: row.avatarUrl,
       departmentName: row.department?.nameHe ?? null,
+      districtName: row.district?.nameHe ?? null,
       bio: row.bio,
+      askMeAbout: row.askMeAbout,
     }));
   }
 }

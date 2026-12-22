@@ -3,6 +3,7 @@ import { EmptyState } from "@moch/ui";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { HomeSectionView } from "@/components/home/sections";
 import { serverFetchOrLogin } from "@/lib/api";
+import { getTheme, onSurface } from "@/lib/theme";
 
 export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
@@ -11,9 +12,10 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
 
   // One request for the whole screen. The server has already resolved which
   // sections this viewer gets and what goes in them.
-  const [home, user] = await Promise.all([
+  const [home, user, theme] = await Promise.all([
     serverFetchOrLogin<HomeResponse>("/home", locale),
     serverFetchOrLogin<CurrentUser>("/auth/me", locale),
+    getTheme(),
   ]);
 
   if (home.sections.length === 0) {
@@ -33,6 +35,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           locale={locale}
           firstName={user.firstName}
           greeting={home.greeting}
+          theme={onSurface(theme, "home") ? theme : null}
         />
       ))}
     </div>

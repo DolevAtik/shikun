@@ -3,7 +3,8 @@ import { z } from "zod";
 export const WorldFocusSchema = z.enum(["know", "feel", "develop", "participate"]);
 export type WorldFocus = z.infer<typeof WorldFocusSchema>;
 
-const AvatarBackdrop = z.enum(["sand", "sky", "olive", "dusk"]);
+/** "mosaic" is the keepsake of taking part in a monthly theme, not a level unlock. */
+const AvatarBackdrop = z.enum(["sand", "sky", "olive", "dusk", "mosaic"]);
 const AvatarOutfit = z.enum(["terracotta", "navy", "olive", "plum"]);
 
 /**

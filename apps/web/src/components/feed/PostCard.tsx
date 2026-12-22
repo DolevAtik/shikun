@@ -11,6 +11,7 @@ import { formatRelative } from "@/lib/format";
 
 export function PostCard({ post: initial }: { post: FeedPost }) {
   const t = useTranslations("feed");
+  const tTheme = useTranslations("theme");
   const locale = useLocale();
 
   const [post, setPost] = useState(initial);
@@ -105,6 +106,10 @@ export function PostCard({ post: initial }: { post: FeedPost }) {
             >
               {expanding ? t("loading") : t("readMore")}
             </button>
+          ) : null}
+
+          {post.partners.length > 0 ? (
+            <p className="mt-3 text-xs text-content-muted">{tTheme("partners", { names: post.partners.join(" · ") })}</p>
           ) : null}
 
           {(post.districtName || post.tags.length > 0) && (

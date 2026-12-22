@@ -1,18 +1,23 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import type { MonthlyTheme } from "@moch/contracts";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/routing";
 import { Avatar } from "@moch/ui";
-import { HeaderSkyline, MosaicStrip } from "@/components/CityBackdrop";
+import { HeaderSkyline } from "@/components/CityBackdrop";
+import { ThemeStrip } from "@/components/theme/ThemeStrip";
 
 interface AppHeaderProps {
   name: string;
   initials: string;
   avatarUrl: string | null;
+  /** The live monthly theme, when its surfaces include the header. */
+  theme?: MonthlyTheme | null;
 }
 
-export function AppHeader({ name, initials, avatarUrl }: AppHeaderProps) {
+export function AppHeader({ name, initials, avatarUrl, theme = null }: AppHeaderProps) {
   const t = useTranslations();
+  const locale = useLocale();
 
   return (
     <header className="sticky top-0 z-30 bg-gradient-to-b from-[var(--header-from)] to-[var(--header-to)] text-[var(--on-header)]">
@@ -44,8 +49,8 @@ export function AppHeader({ name, initials, avatarUrl }: AppHeaderProps) {
           />
         </Link>
       </div>
-      <HeaderSkyline className="hidden classic:block" />
-      <MosaicStrip className="classic:hidden" />
+      {theme ? <ThemeStrip theme={theme} locale={locale} /> : null}
+      <HeaderSkyline motif={theme !== null} />
     </header>
   );
 }

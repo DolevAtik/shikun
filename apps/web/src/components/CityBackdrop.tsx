@@ -49,21 +49,43 @@ export function MosaicStrip({ className }: { className?: string }) {
  * bases — otherwise the bar reads as blocks. A few extra lights on the far
  * row are spaced across the width so each mass reads as a building.
  */
-export function HeaderSkyline({ className }: { className?: string }) {
+export function HeaderSkyline({ className, motif = false }: { className?: string; motif?: boolean }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 360 34"
       preserveAspectRatio="xMidYMid slice"
-      className={cn("block h-9 w-full text-black/35 dark:text-white/25 rtl:-scale-x-100", className)}
+      className={cn("block h-9 w-full text-[var(--header-skyline)] rtl:-scale-x-100", className)}
     >
       <g transform="translate(0 -46)">
         <Skyline />
         {/* Faces that had no light in this floor, spaced apart from the towers. */}
         <Window x={188} y={74} w={6} h={6} delay="delay" />
         <Window x={342} y={76} w={5} h={6} delay="delay-2" />
+        {motif ? <ThemeMotif /> : null}
       </g>
     </svg>
+  );
+}
+
+/**
+ * While a monthly theme is live, small mosaic pieces — the logo's shapes — sit
+ * along the street, from one building to the next. Decorative only; drawn in
+ * `--theme-motif`, which each design block defines.
+ */
+function ThemeMotif() {
+  const shapes = ["tri", "half", "sq", "dia"] as const;
+  return (
+    <g style={{ fill: "var(--theme-motif)" }}>
+      {Array.from({ length: 26 }, (_, index) => {
+        const x = 4 + index * 14;
+        const shape = shapes[index % shapes.length];
+        if (shape === "tri") return <polygon key={index} points={`${x},80 ${x + 3},74.5 ${x + 6},80`} />;
+        if (shape === "half") return <path key={index} d={`M${x} 80a3 3 0 0 1 6 0z`} />;
+        if (shape === "sq") return <rect key={index} x={x + 0.5} y={75.5} width={4.5} height={4.5} />;
+        return <polygon key={index} points={`${x + 3},74.5 ${x + 5.5},77.25 ${x + 3},80 ${x + 0.5},77.25`} />;
+      })}
+    </g>
   );
 }
 

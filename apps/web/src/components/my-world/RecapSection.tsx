@@ -17,6 +17,7 @@ import { WORLD_COLOR } from "./world-tone";
  */
 export function RecapSection({ initial }: { initial: MonthlyRecap }) {
   const t = useTranslations("myWorld");
+  const tTheme = useTranslations("theme");
   const locale = useLocale();
   const [recap, setRecap] = useState(initial);
   const [pending, setPending] = useState(false);
@@ -99,6 +100,7 @@ export function RecapSection({ initial }: { initial: MonthlyRecap }) {
               {registrations > 0 ? <li>{t("recap.registrations", { count: registrations })}</li> : null}
               {attended > 0 ? <li>{t("recap.attended", { count: attended })}</li> : null}
               {recap.acts.profile > 0 ? <li>{t("recap.profile")}</li> : null}
+              {recap.units > 0 ? <li>{tTheme("recapUnits", { count: recap.units })}</li> : null}
               {recap.topWorld ? (
                 <li className="font-semibold" style={{ color: WORLD_COLOR[recap.topWorld] }}>
                   {t("recap.topWorld", { world: t(`worlds.${recap.topWorld}.name`) })}

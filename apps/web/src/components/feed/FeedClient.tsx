@@ -14,10 +14,15 @@ interface Props {
   locale: string;
   channels: Channel[];
   initialPage: FeedPage;
+  /** The live monthly theme's tag, shown as a filter beside the channels. */
+  themeTag?: { slug: string; name: string } | null;
+  initialTag?: string | null;
 }
 
-export function FeedClient({ locale, channels: initialChannels, initialPage }: Props) {
+export function FeedClient({ locale, channels: initialChannels, initialPage, themeTag = null, initialTag = null }: Props) {
   const t = useTranslations("feed");
+  const tTheme = useTranslations("theme");
+  const [activeTag, setActiveTag] = useState<string | null>(initialTag);
 
   const [channels, setChannels] = useState(initialChannels);
   const [scope, setScope] = useState<Scope>("all");
@@ -31,13 +36,14 @@ export function FeedClient({ locale, channels: initialChannels, initialPage }: P
     (nextCursor?: string | null) => {
       const params = new URLSearchParams({ limit: "10" });
       if (activeChannel) params.set("channel", activeChannel);
+      if (activeTag) params.set("tag", activeTag);
       if (scope === "following") params.set("following", "true");
       if (scope === "bookmarked") params.set("bookmarked", "true");
       if (query.trim()) params.set("q", query.trim());
       if (nextCursor) params.set("cursor", nextCursor);
       return params.toString();
     },
-    [activeChannel, scope, query],
+    [activeChannel, activeTag, scope, query],
   );
 
   // Refetch whenever the filter changes. Debounced, so typing in the search box
@@ -179,6 +185,20 @@ export function FeedClient({ locale, channels: initialChannels, initialPage }: P
         </div>
 
         <div className="rail !pb-0">
+          {themeTag ? (
+            <button
+              onClick={() => setActiveTag(activeTag ? null : themeTag.slug)}
+              aria-pressed={activeTag !== null}
+              className={cn(
+                "min-h-9 whitespace-nowrap rounded-full border px-3 text-sm font-medium transition-colors",
+                activeTag
+                  ? "border-transparent bg-[var(--theme-accent)] text-content-onbrand"
+                  : "border-[var(--theme-accent)] bg-[var(--theme-accent-soft)] text-[var(--theme-accent)]",
+              )}
+            >
+              {tTheme("feed.filter")}
+            </button>
+          ) : null}
           {channels.map((channel) => {
             const isActive = activeChannel === channel.slug;
             return (

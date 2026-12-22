@@ -1,6 +1,6 @@
 import type { ServicesResponse } from "@moch/contracts";
 import { Card, SectionHeader } from "@moch/ui";
-import { Briefcase } from "lucide-react";
+import { Briefcase, Users } from "lucide-react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Link } from "@/i18n/routing";
 import { QuickActionsSection, QuickLinksSection } from "@/components/services/sections";
@@ -11,6 +11,7 @@ export default async function ServicesPage({ params }: { params: Promise<{ local
   setRequestLocale(locale);
   const t = await getTranslations("services");
   const tJobs = await getTranslations("jobs");
+  const tTheme = await getTranslations("theme.directory");
 
   const services = await serverFetchOrLogin<ServicesResponse>("/services", locale);
 
@@ -29,6 +30,18 @@ export default async function ServicesPage({ params }: { params: Promise<{ local
               <span className="min-w-0">
                 <span className="block font-semibold text-content">{tJobs("title")}</span>
                 <span className="block text-sm text-content-muted">{t("jobsCategoryHint")}</span>
+              </span>
+            </Card>
+          </Link>
+          {/* The unit directory is permanent — collaboration is not only a monthly theme. */}
+          <Link href="/services/units" className="mt-2 block rounded-lg focus-visible:outline-none focus-visible:shadow-focus">
+            <Card interactive className="flex items-center gap-3 p-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand-soft text-brand">
+                <Users aria-hidden="true" className="size-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-content">{tTheme("serviceTitle")}</span>
+                <span className="block text-sm text-content-muted">{tTheme("serviceSub")}</span>
               </span>
             </Card>
           </Link>

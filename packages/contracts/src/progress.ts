@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ThemeMemorySchema, ThemeProgressSchema } from "./theme";
 import { WorldFocusSchema } from "./world";
 
 /**
@@ -99,6 +100,7 @@ export const PeerBadgeSchema = z.enum([
   "DISTRICT_AMBASSADOR",
   "VOLUNTEER",
   "MENTOR",
+  "BRIDGE_BUILDER",
 ]);
 export type PeerBadge = z.infer<typeof PeerBadgeSchema>;
 
@@ -117,6 +119,8 @@ export const ReceivedRecognitionSchema = z.object({
   giverName: z.string().nullable(),
   giverTitle: z.string().nullable(),
   awardedAt: z.string(),
+  /** The giver's unit, only when it differs from the recipient's. */
+  giverUnit: z.string().nullable().default(null),
 });
 export type ReceivedRecognition = z.infer<typeof ReceivedRecognitionSchema>;
 
@@ -159,7 +163,9 @@ export const ColleagueSchema = z.object({
   title: z.string().nullable(),
   avatarUrl: z.string().nullable(),
   departmentName: z.string().nullable(),
+  districtName: z.string().nullable().default(null),
   bio: z.string().nullable(),
+  askMeAbout: z.array(z.string()).default([]),
 });
 export type Colleague = z.infer<typeof ColleagueSchema>;
 
@@ -206,7 +212,8 @@ export const UnlockSchema = z.object({
 export type Unlock = z.infer<typeof UnlockSchema>;
 
 /** Avatar choices. Each list opens at a level; the first entry is the default look. */
-export const AvatarBackdropSchema = z.enum(["sand", "sky", "olive", "dusk"]);
+/** "mosaic" is not opened by a level: it is the keepsake of taking part in a monthly theme. */
+export const AvatarBackdropSchema = z.enum(["sand", "sky", "olive", "dusk", "mosaic"]);
 export type AvatarBackdrop = z.infer<typeof AvatarBackdropSchema>;
 export const AvatarOutfitSchema = z.enum(["terracotta", "navy", "olive", "plum"]);
 export type AvatarOutfit = z.infer<typeof AvatarOutfitSchema>;
@@ -278,6 +285,12 @@ export const EmployeeProgressSchema = z.object({
   moment: MomentSchema.nullable(),
   /** True once the bio is long enough to count as an introduction. */
   profileComplete: z.boolean(),
+  /** The live monthly theme as it touches the viewer; null when there is none. */
+  theme: ThemeProgressSchema.nullable().default(null),
+  /** Past themes the viewer took part in. */
+  themeMemories: z.array(ThemeMemorySchema).default([]),
+  /** True when a theme memory has opened the "mosaic" backdrop. */
+  mosaicBackdrop: z.boolean().default(false),
 });
 export type EmployeeProgress = z.infer<typeof EmployeeProgressSchema>;
 
@@ -330,6 +343,8 @@ export const MonthlyRecapSchema = z.object({
   achievements: z.array(AchievementIdSchema),
   levelStart: z.number().int(),
   levelEnd: z.number().int(),
+  /** Distinct other units the viewer worked with this month: partners of what they read or attended, and cross-unit thanks. */
+  units: z.number().int().default(0),
   /** Months that can be opened, newest first. */
   months: z.array(z.string()),
 });

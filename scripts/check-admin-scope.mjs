@@ -22,6 +22,9 @@ const ALLOW = [
   // Employee progress: missions and registration read through audienceWhere,
   // the same viewer-scoped path the feed uses.
   "progression/",
+  // The monthly theme engine (employee side): the theme story through
+  // audienceWhere, and Ministry-wide counts for the shared goal. No admin writes.
+  "theme/",
   "media/",
   "jobs/",
   "services/",

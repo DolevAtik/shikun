@@ -169,6 +169,11 @@ export const AdminContentDetailSchema = z.object({
   districtId: z.string().nullable(),
   districtName: z.string().nullable(),
   audience: AudienceSchema,
+  /** Who worked on it. Two or more make it a collaboration. */
+  partnerDepartmentIds: z.array(z.string()).default([]),
+  partnerDistrictIds: z.array(z.string()).default([]),
+  /** Tag slugs. The monthly theme marks its content with one. */
+  tags: z.array(z.string()).default([]),
   summary: z.string().nullable(),
   /** The card image of an announcement, event, or CEO message. */
   imageUrl: z.string().nullable(),
@@ -220,6 +225,9 @@ const ContentDetailFields = {
   thumbnailUrl: optionalText(2_000),
   durationSeconds: z.number().int().min(0).max(86_400).nullable().optional(),
   isVideoOfWeek: z.boolean().optional(),
+  partnerDepartmentIds: z.array(z.string()).max(20).optional(),
+  partnerDistrictIds: z.array(z.string()).max(5).optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(10).optional(),
 };
 
 export const CreateAdminContentSchema = z

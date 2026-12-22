@@ -27,6 +27,8 @@ export const PermissionSchema = z.enum([
   // Sets what a department gets for reaching its monthly goal in העולם שלי.
   // Scope: `users:manage` holders for any department, everyone else for their own.
   "quests:manage",
+  // Creates and schedules the monthly theme, and edits the unit directory.
+  "theme:manage",
 ]);
 export type Permission = z.infer<typeof PermissionSchema>;
 
@@ -48,8 +50,9 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "content:delete",
     "content:manage",
     "feeds:manage",
+    "theme:manage",
   ],
-  HR: ["admin:access", "content:publish", "content:edit", "users:manage", "quests:manage"],
+  HR: ["admin:access", "content:publish", "content:edit", "users:manage", "quests:manage", "theme:manage"],
   EXECUTIVE: ["admin:access", "content:publish", "content:approve", "analytics:view"],
   ADMIN: [
     "admin:access",
@@ -62,6 +65,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     "users:manage",
     "analytics:view",
     "quests:manage",
+    "theme:manage",
   ],
 } as const;
 

@@ -149,6 +149,9 @@ export class AdminContentRepository {
         audDistrictIds: audience.districtIds,
         audOrganizationIds: audience.organizationIds,
         audRoles: audience.roles,
+        partnerDepartmentIds: input.partnerDepartmentIds ?? [],
+        partnerDistrictIds: input.partnerDistrictIds ?? [],
+        ...(input.tags?.length ? { tags: { connectOrCreate: tagsWrite(input.tags) } } : {}),
         ...detailCreate(input),
       },
       include: detailInclude,
@@ -188,6 +191,8 @@ export class AdminContentRepository {
       data.audOrganizationIds = input.audience.organizationIds;
       data.audRoles = input.audience.roles;
     }
+    if (input.partnerDepartmentIds !== undefined) data.partnerDepartmentIds = input.partnerDepartmentIds;
+    if (input.partnerDistrictIds !== undefined) data.partnerDistrictIds = input.partnerDistrictIds;
 
     const result = await this.prisma.contentItem.updateMany({
       where: { id, ...(manageableWhere(user.scope) as Prisma.ContentItemWhereInput) },
@@ -195,8 +200,14 @@ export class AdminContentRepository {
     });
     if (result.count !== 1) throw new NotFoundException("התוכן לא נמצא");
 
-    // The scoped write above is the authorization; detail rows follow it.
+    // The scoped write above is the authorization; detail rows and tags follow it.
     await this.updateDetail(id, existing.kind, existing.title, input);
+    if (input.tags !== undefined) {
+      await this.prisma.contentItem.update({
+        where: { id },
+        data: { tags: { set: [], connectOrCreate: tagsWrite(input.tags) } },
+      });
+    }
 
     await this.audit.record(user, {
       action: "content.update",
@@ -612,6 +623,7 @@ const detailInclude = {
   training: true,
   career: true,
   video: true,
+  tags: { select: { slug: true } },
   _count: { select: { registrations: true } },
 } as const;
 
@@ -660,7 +672,16 @@ function toDetail(row: DetailRow): AdminContentDetail {
     durationSeconds: row.video?.durationSeconds ?? null,
     isVideoOfWeek: row.video?.isVideoOfWeek ?? null,
     registrationCount: row._count.registrations,
+    partnerDepartmentIds: row.partnerDepartmentIds,
+    partnerDistrictIds: row.partnerDistrictIds,
+    tags: row.tags.map((tag) => tag.slug),
   };
+}
+
+/** Tags are connected by slug, and created on first use. The label is the slug: tags are short Hebrew words. */
+function tagsWrite(slugs: string[]) {
+  const unique = [...new Set(slugs.map((slug) => slug.trim()).filter(Boolean))];
+  return unique.map((slug) => ({ where: { slug }, create: { slug, label: slug } }));
 }
 
 const sessionInclude = {

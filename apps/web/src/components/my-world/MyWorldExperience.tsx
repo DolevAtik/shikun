@@ -22,6 +22,7 @@ import { RecapSection } from "./RecapSection";
 import { RecognitionSection } from "./RecognitionSection";
 import { RegisterSheet } from "./RegisterSheet";
 import type { Detail, MyWorldProfile } from "./types";
+import { ThemeQuest } from "./ThemeQuest";
 import { UnlockSection } from "./UnlockSection";
 
 /** What this browser last saw, so a return visit can show what moved. Best effort only. */
@@ -214,6 +215,7 @@ export function MyWorldExperience({ profile, initial, recap }: MyWorldExperience
       {flags.showRecognition ? (
         <RecognitionSection items={progress.recognitions} giving={progress.giving} sent={sent} onOpen={setDetail} />
       ) : null}
+      <ThemeQuest theme={progress.theme} />
       {flags.showDepartment ? <DepartmentQuest department={progress.department} onOpen={setDetail} /> : null}
       {flags.showRecap && recap ? <RecapSection initial={recap} /> : null}
       {flags.showUnlocks ? (
@@ -235,7 +237,7 @@ export function MyWorldExperience({ profile, initial, recap }: MyWorldExperience
         onClose={() => setDetail(null)}
         onRegistered={onRegistered}
       />
-      <GiveRecognitionSheet open={detail?.kind === "give"} giving={progress.giving} onClose={() => setDetail(null)} onGiven={onGiven} />
+      <GiveRecognitionSheet open={detail?.kind === "give"} giving={progress.giving} themeLive={progress.theme !== null} onClose={() => setDetail(null)} onGiven={onGiven} />
       <LevelUpDialog level={celebration} unlock={celebrated} style={progress.avatar} onClose={() => setCelebration(null)} />
     </div>
   );

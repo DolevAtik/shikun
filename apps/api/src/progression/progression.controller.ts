@@ -88,8 +88,13 @@ export class ProgressionController {
   }
 
   @Get("colleagues")
-  colleagues(@CurrentUser() user: AuthenticatedUser, @Query("q") query?: string): Promise<Colleague[]> {
-    return this.recognition.colleagues(user.id, (query ?? "").slice(0, 60));
+  colleagues(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query("q") query?: string,
+    @Query("units") units?: string,
+  ): Promise<Colleague[]> {
+    const unitIds = (units ?? "").split(",").map((id) => id.trim()).filter(Boolean).slice(0, 20);
+    return this.recognition.colleagues(user.id, (query ?? "").slice(0, 60), unitIds);
   }
 
   @Patch("profile")

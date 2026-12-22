@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { MediaImage } from "@/components/MediaImage";
 import { formatNumber } from "@/lib/format";
+import { youtubeId } from "@/lib/video";
 
 /**
  * The video of the week plays inside the app, in a modal, rather than throwing
@@ -130,8 +131,3 @@ export function VideoOfWeekCard({ video, locale }: { video: VideoOfWeek; locale:
   );
 }
 
-/** The 11-character id in a YouTube watch, embed or youtu.be link; null for anything else. */
-function youtubeId(url: string): string | null {
-  const match = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([\w-]{11})/);
-  return match?.[1] ?? null;
-}

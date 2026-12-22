@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { cn } from "../cn";
 
-export type AvatarBackdropId = "sand" | "sky" | "olive" | "dusk";
+export type AvatarBackdropId = "sand" | "sky" | "olive" | "dusk" | "mosaic";
 export type AvatarOutfitId = "terracotta" | "navy" | "olive" | "plum";
 
 /** Background, sun and hill per backdrop. Fixed illustration colors, like the rest of the figure. */
@@ -10,7 +10,15 @@ const BACKDROPS: Record<AvatarBackdropId, { sky: string; sun: string; hill: stri
   sky: { sky: "#d6e6f2", sun: "#f6e3a8", hill: "#bcd3e4", city: "#9fbad0" },
   olive: { sky: "#e1e6c9", sun: "#f2d38a", hill: "#c8d1a6", city: "#aab58a" },
   dusk: { sky: "#ead7e6", sun: "#f4b98a", hill: "#d6bdd4", city: "#b99cb8" },
+  mosaic: { sky: "#e6edf5", sun: "#f6d58f", hill: "#cddbe9", city: "#a9bdd3" },
 };
+
+/** The logo's mosaic as soft tiles — the keepsake of a monthly theme taken part in. */
+const MOSAIC_TILES: { x: number; y: number; fill: string }[] = [
+  [8, 10, "#9fd1b8"], [34, 6, "#f6d58f"], [60, 14, "#a9c4ea"], [6, 40, "#f2b8a8"], [28, 34, "#c9b8e8"],
+  [130, 66, "#9fd1b8"], [142, 40, "#a9c4ea"], [120, 92, "#f6d58f"], [140, 96, "#f2b8a8"], [10, 70, "#9fdbe0"],
+  [30, 62, "#f6d58f"], [86, 6, "#9fdbe0"],
+].map(([x, y, fill]) => ({ x: x as number, y: y as number, fill: fill as string }));
 
 const OUTFITS: Record<AvatarOutfitId, string> = {
   terracotta: "#7a3412",
@@ -24,6 +32,7 @@ export const AVATAR_BACKDROP_SWATCH: Record<AvatarBackdropId, string> = {
   sky: BACKDROPS.sky.sky,
   olive: BACKDROPS.olive.sky,
   dusk: BACKDROPS.dusk.sky,
+  mosaic: "#a9c4ea",
 };
 export const AVATAR_OUTFIT_SWATCH: Record<AvatarOutfitId, string> = OUTFITS;
 
@@ -66,6 +75,13 @@ export function IllustratedAvatar({ level = 1, backdrop = "sand", outfit = "terr
       <g clipPath={`url(#${clipId})`}>
         <rect width="160" height="160" fill={scene.sky} />
         <circle cx="118" cy="28" r="36" fill={scene.sun} opacity="0.85" />
+        {backdrop === "mosaic" ? (
+          <g opacity="0.9">
+            {MOSAIC_TILES.map((tile, index) => (
+              <rect key={index} x={tile.x} y={tile.y} width="18" height="18" rx="3" fill={tile.fill} transform={`rotate(${(index % 3) * 8 - 8} ${tile.x + 9} ${tile.y + 9})`} />
+            ))}
+          </g>
+        ) : null}
         {skyline ? (
           <g fill={scene.city} opacity="0.9">
             <rect x="4" y="92" width="16" height="60" />

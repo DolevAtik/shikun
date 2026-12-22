@@ -72,6 +72,10 @@
   --header-to: #ffffff;
   --on-header: #1c3466;
   --header-chip: #e5ecf8;
+  /* The street drawn along the header's foot. Decorative only. */
+  --header-skyline: rgb(39 74 142 / 0.2);
+  /* The monthly theme's mosaic tiles in the header. Decorative only. */
+  --theme-motif: rgb(39 74 142 / 0.45);
 
   /* Hero cards — deep navy, the letterhead's rule stretched into a panel. */
   --hero-from: #172b57;
@@ -162,6 +166,8 @@
   --header-to: #0d1424;
   --on-header: #eef3fb;
   --header-chip: #22314f;
+  --header-skyline: rgb(143 176 240 / 0.16);
+  --theme-motif: rgb(143 176 240 / 0.4);
 
   --hero-from: #0f1a33;
   --hero-to: #1f3666;
@@ -231,6 +237,8 @@
   --header-to: #2c2118;
   --on-header: #fff8f0;
   --header-chip: rgb(255 255 255 / 0.2);
+  --header-skyline: rgb(0 0 0 / 0.35);
+  --theme-motif: rgb(255 214 170 / 0.5);
 
   --hero-from: #2c2118;
   --hero-to: #5c3a22;
@@ -297,6 +305,8 @@
   --header-to: #140f0c;
   --on-header: #f6efe6;
   --header-chip: rgb(255 255 255 / 0.2);
+  --header-skyline: rgb(255 255 255 / 0.25);
+  --theme-motif: rgb(255 214 170 / 0.4);
 
   --hero-from: #140f0c;
   --hero-to: #3a2418;
@@ -325,6 +335,21 @@
 
   --focus-ring: 0 0 0 3px var(--bg), 0 0 0 5px var(--brand-blue);
 }
+
+/* ── Monthly theme layer ──────────────────────────────────────────────────────
+   A theme is a layer over the design, never a third design. The app shell sets
+   `data-theme-accent` while a theme is live; each accent points at a token that
+   every design block already defines and contrast-checks, so the layer works in
+   all four blocks without redefining a color. With no theme, the attribute is
+   absent, every --theme-* is unset, and nothing that uses them renders.
+   See docs/planning/monthly-theme-collaboration.md. */
+[data-theme-accent="brand"] { --theme-accent: var(--brand-blue); --theme-accent-soft: var(--brand-blue-soft); }
+[data-theme-accent="teal"] { --theme-accent: var(--accent-teal); --theme-accent-soft: var(--surface-tint); }
+[data-theme-accent="violet"] { --theme-accent: var(--accent-violet); --theme-accent-soft: var(--surface-tint); }
+[data-theme-accent="green"] { --theme-accent: var(--accent-green); --theme-accent-soft: var(--surface-tint); }
+[data-theme-accent="amber"] { --theme-accent: var(--accent-amber); --theme-accent-soft: var(--surface-tint); }
+[data-theme-accent="blue"] { --theme-accent: var(--accent-blue); --theme-accent-soft: var(--surface-tint); }
+[data-theme-accent="red"] { --theme-accent: var(--accent-red); --theme-accent-soft: var(--surface-tint); }
 
 /* Respect the user, not the designer. */
 @media (prefers-reduced-motion: reduce) {

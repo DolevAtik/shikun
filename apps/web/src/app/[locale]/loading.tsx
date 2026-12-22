@@ -1,6 +1,6 @@
 import { Skeleton } from "@moch/ui";
 import { BottomNav } from "@/components/BottomNav";
-import { CityBackdrop, HeaderSkyline, MosaicStrip } from "@/components/CityBackdrop";
+import { CityBackdrop, HeaderSkyline } from "@/components/CityBackdrop";
 import { PageSkeleton } from "@/components/PageSkeleton";
 import { SideNav } from "@/components/SideNav";
 
@@ -37,8 +37,7 @@ export default function LocaleLoading() {
 
           <Skeleton className="size-8 shrink-0 rounded-full bg-[var(--header-chip)]" />
         </div>
-        <HeaderSkyline className="hidden classic:block" />
-        <MosaicStrip className="classic:hidden" />
+        <HeaderSkyline />
       </header>
 
       <main className="relative z-10 mx-auto max-w-2xl pb-28 lg:pb-10">

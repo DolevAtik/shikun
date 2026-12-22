@@ -23,6 +23,7 @@ export const PEER_BADGE_COLOR: Record<PeerBadge, string> = {
   DISTRICT_AMBASSADOR: "var(--accent-green)",
   VOLUNTEER: "var(--accent-red)",
   MENTOR: "var(--accent-amber)",
+  BRIDGE_BUILDER: "var(--accent-teal)",
 };
 
 interface GiveRecognitionSheetProps {
@@ -30,6 +31,13 @@ interface GiveRecognitionSheetProps {
   giving: EmployeeProgress["giving"];
   onClose: () => void;
   onGiven: (progress: EmployeeProgress, recipientName: string) => void;
+  /**
+   * "Thank the team" on a joint story: start from the people in these units,
+   * before anything is typed. Search still narrows them by name or topic.
+   */
+  unitIds?: string[];
+  /** While a monthly theme is live, the reason is asked as a question: "במה עזרו לך?". */
+  themeLive?: boolean;
 }
 
 /**
@@ -37,8 +45,17 @@ interface GiveRecognitionSheetProps {
  * in the colleague's world and on the recognition wall on Home. No XP, for
  * either side — that is what keeps it a thank-you.
  */
-export function GiveRecognitionSheet({ open, giving, onClose, onGiven }: GiveRecognitionSheetProps) {
+export function GiveRecognitionSheet({
+  open,
+  giving,
+  onClose,
+  onGiven,
+  unitIds = [],
+  themeLive = false,
+}: GiveRecognitionSheetProps) {
   const t = useTranslations("myWorld");
+  const tTheme = useTranslations("theme");
+  const units = unitIds.join(",");
   const ids = { search: useId(), reason: useId(), count: useId(), badges: useId(), people: useId() };
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Colleague[]>([]);
@@ -63,7 +80,7 @@ export function GiveRecognitionSheet({ open, giving, onClose, onGiven }: GiveRec
 
   useEffect(() => {
     const term = query.trim();
-    if (term.length < 2) {
+    if (term.length < 2 && !(open && units)) {
       setResults([]);
       setSearching(false);
       return;
@@ -71,7 +88,9 @@ export function GiveRecognitionSheet({ open, giving, onClose, onGiven }: GiveRec
     let live = true;
     setSearching(true);
     const timer = window.setTimeout(() => {
-      clientFetch<Colleague[]>(`/me/colleagues?q=${encodeURIComponent(term)}`)
+      const params = new URLSearchParams({ q: term });
+      if (units) params.set("units", units);
+      clientFetch<Colleague[]>(`/me/colleagues?${params.toString()}`)
         .then((rows) => {
           if (!live) return;
           setResults(rows);
@@ -84,7 +103,7 @@ export function GiveRecognitionSheet({ open, giving, onClose, onGiven }: GiveRec
       live = false;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, open, units]);
 
   const left = Math.max(0, giving.limit - giving.used);
   const length = reason.trim().length;
@@ -132,7 +151,9 @@ export function GiveRecognitionSheet({ open, giving, onClose, onGiven }: GiveRec
                 <Avatar name={recipient.fullName} initials={recipient.initials} src={recipient.avatarUrl} size="md" />
                 <div className="min-w-0 flex-1 text-sm">
                   <p className="font-semibold text-content">{recipient.fullName}</p>
-                  <p className="text-content-muted">{[recipient.title, recipient.departmentName].filter(Boolean).join(" · ")}</p>
+                  <p className="text-content-muted">
+                    {[recipient.title, recipient.districtName ?? recipient.departmentName].filter(Boolean).join(" · ")}
+                  </p>
                   {recipient.bio ? <p className="mt-1.5 line-clamp-3 text-content">{recipient.bio}</p> : null}
                 </div>
                 <Button type="button" variant="ghost" onClick={() => setRecipient(null)}>
@@ -177,8 +198,11 @@ export function GiveRecognitionSheet({ open, giving, onClose, onGiven }: GiveRec
                           <span className="min-w-0 flex-1 text-sm">
                             <span className="block font-medium text-content">{colleague.fullName}</span>
                             <span className="block truncate text-content-muted">
-                              {[colleague.title, colleague.departmentName].filter(Boolean).join(" · ")}
+                              {[colleague.title, colleague.districtName ?? colleague.departmentName].filter(Boolean).join(" · ")}
                             </span>
+                            {colleague.askMeAbout.length ? (
+                              <span className="block truncate text-xs text-content-muted">{colleague.askMeAbout.join(" · ")}</span>
+                            ) : null}
                           </span>
                         </button>
                       </li>
@@ -219,7 +243,7 @@ export function GiveRecognitionSheet({ open, giving, onClose, onGiven }: GiveRec
 
           <div>
             <label htmlFor={ids.reason} className="mb-2 block text-sm font-semibold text-content">
-              {t("give.reason")}
+              {themeLive ? tTheme("reasonPrompt") : t("give.reason")}
             </label>
             <textarea
               id={ids.reason}

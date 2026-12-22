@@ -6,6 +6,7 @@ import { CityBackdrop } from "@/components/CityBackdrop";
 import { SideNav } from "@/components/SideNav";
 import { TelemetryBeacon } from "@/components/TelemetryBeacon";
 import { serverFetchOrLogin } from "@/lib/api";
+import { getTheme, onSurface } from "@/lib/theme";
 
 /**
  * Every screen here waits on the API, which can take up to a minute to wake
@@ -25,10 +26,20 @@ export default async function AppLayout({
   setRequestLocale(locale);
 
   const t = await getTranslations("nav");
-  const user = await serverFetchOrLogin<CurrentUser>("/auth/me", locale);
+  const [user, theme] = await Promise.all([
+    serverFetchOrLogin<CurrentUser>("/auth/me", locale),
+    getTheme(),
+  ]);
 
+  // The monthly theme is a layer on the shell: the attributes switch on its
+  // tokens (tokens.css, "Monthly theme layer"). With no theme they are absent
+  // and the product is exactly its baseline.
   return (
-    <div className="relative min-h-dvh lg:ps-56">
+    <div
+      className="relative min-h-dvh lg:ps-56"
+      data-month-theme={theme?.slug}
+      data-theme-accent={theme?.accent}
+    >
       <CityBackdrop />
       <SideNav />
       {/* The first thing a keyboard user hits. WCAG 2.4.1. */}
@@ -39,7 +50,12 @@ export default async function AppLayout({
         {t("skipToContent")}
       </a>
 
-      <AppHeader name={user.fullName} initials={user.initials} avatarUrl={user.avatarUrl} />
+      <AppHeader
+        name={user.fullName}
+        initials={user.initials}
+        avatarUrl={user.avatarUrl}
+        theme={onSurface(theme, "header") ? theme : null}
+      />
 
       <main id="main" className="relative z-10 mx-auto w-full max-w-5xl overflow-x-clip pb-28 lg:pb-10">
         {children}

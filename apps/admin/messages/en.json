@@ -23,7 +23,8 @@
     "expand": "Expand menu",
     "menu": "Navigation menu",
     "quests": "Department goals",
-    "home": "Home screen"
+    "home": "Home screen",
+    "monthTheme": "Monthly theme"
   },
   "auth": {
     "signIn": "Sign in",
@@ -208,7 +209,13 @@
       "districtHint": "The district shown on the card. It does not limit who sees it.",
       "pin": "Pin",
       "pinHint": "Shown first in its list.",
-      "pinned": "Pinned"
+      "pinned": "Pinned",
+      "collaboration": "Collaboration and tags",
+      "collaborationHint": "Which units worked on this? Two or more make it a collaboration, and employees see \"Together with: …\".",
+      "partnerDepartments": "Partner units",
+      "partnerDistricts": "Partner districts",
+      "tags": "Tags",
+      "tagsHint": "Comma separated. The monthly theme's tag puts the item among this month's stories."
     },
     "kinds": {
       "ANNOUNCEMENT": "Announcement",
@@ -275,7 +282,8 @@
       "CAREERS": "Careers",
       "TRAININGS": "Trainings",
       "BIRTHDAYS": "Birthdays",
-      "RECOGNITION": "Recognition"
+      "RECOGNITION": "Recognition",
+      "MONTHLY_THEME": "Monthly theme"
     },
     "unsaved": "Unsaved changes",
     "hidden": "Hidden",
@@ -718,6 +726,118 @@
       "users_manage": "Manage employees",
       "analytics_view": "View analytics and the audit log",
       "quests_manage": "Set a department goal reward"
+    }
+  },
+  "monthTheme": {
+    "title": "Monthly theme",
+    "subtitle": "One theme a month: a name, a color, where it shows, a shared Ministry goal and tagged content. The engine does the rest.",
+    "themes": "Themes",
+    "new": "New theme",
+    "create": "Create theme",
+    "edit": "Edit theme",
+    "live": "Live now",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "saveError": "Saving failed",
+    "remove": "Delete",
+    "removed": "Theme deleted",
+    "confirmRemove": "Delete this theme? It disappears from every screen.",
+    "fields": {
+      "nameHe": "Name (Hebrew)",
+      "nameEn": "Name (English)",
+      "taglineHe": "Tagline (Hebrew)",
+      "taglineEn": "Tagline (English)",
+      "slug": "Slug",
+      "month": "Month",
+      "status": "Status",
+      "tagSlug": "Content tag",
+      "accent": "Color",
+      "icon": "Icon",
+      "goalTarget": "Shared goal",
+      "goalRewardHe": "Reward when the goal is reached",
+      "surfaces": "Where it shows",
+      "audience": "Audience"
+    },
+    "hints": {
+      "tagSlug": "Content with this tag counts as this month's content and gets a feed filter.",
+      "accent": "\"Brand\" is recommended: any other color echoes a district.",
+      "goalTarget": "A Ministry-wide total. No ranking and no per-unit split."
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "SCHEDULED": "Scheduled"
+    },
+    "accents": {
+      "brand": "Brand (blue)",
+      "teal": "Teal",
+      "violet": "Violet",
+      "green": "Green",
+      "amber": "Amber",
+      "blue": "Blue",
+      "red": "Red"
+    },
+    "icons": {
+      "users": "People",
+      "building": "Building",
+      "landmark": "Institution",
+      "lightbulb": "Idea",
+      "award": "Award",
+      "book-open": "Book",
+      "map": "Map",
+      "megaphone": "Megaphone"
+    },
+    "surfaces": {
+      "header": "App header",
+      "login": "Login screen",
+      "home": "Home",
+      "feed": "Feed",
+      "services": "Services",
+      "myWorld": "My World",
+      "profile": "Profile"
+    },
+    "spotlights": {
+      "title": "Unit of the week",
+      "subtitle": "Each week Home introduces one unit: what it does and what to ask it.",
+      "empty": "No units picked yet.",
+      "week": "Week (Sunday)",
+      "unit": "Unit",
+      "pickUnit": "Pick a unit",
+      "note": "Short note (optional)",
+      "add": "Save week",
+      "remove": "Remove",
+      "missing": "Deleted unit"
+    },
+    "units": {
+      "title": "Unit cards",
+      "subtitle": "What employees see in \"Who do I ask?\". A unit without a description is not listed.",
+      "unassigned": "{count, plural, one {One employee has} other {# employees have}} no unit and no district. They never count as cross-unit.",
+      "kind": {
+        "department": "Unit",
+        "district": "District"
+      },
+      "members": "{count, plural, one {1 employee} other {# employees}}",
+      "about": "What the unit does",
+      "aboutHint": "Up to 240 characters, plain language.",
+      "aboutEn": "What the unit does (English)",
+      "askAbout": "Ask us about",
+      "askAboutHint": "Comma separated, up to 8.",
+      "email": "Email",
+      "phone": "Phone"
+    },
+    "analytics": {
+      "title": "Monthly theme: {name}",
+      "none": "No theme is live this month.",
+      "thanks": "Thanks between units",
+      "thanksPrev": "Last month: {count}",
+      "reads": "Reads of theme content",
+      "joint": "Joint sessions",
+      "jointValue": "{registered} registered · {attended} attended",
+      "views": "Theme section views",
+      "directory": "\"Who do I ask?\" opens",
+      "units": "Units that took part",
+      "goal": "Shared mosaic",
+      "goalValue": "{done} of {target}"
     }
   }
 }

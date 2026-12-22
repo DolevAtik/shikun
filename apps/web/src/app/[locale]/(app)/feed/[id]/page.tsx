@@ -5,7 +5,9 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PostCard } from "@/components/feed/PostCard";
 import { xpText } from "@/components/my-world/progress";
 import { Link } from "@/i18n/routing";
+import { ThankTeam } from "@/components/theme/ThankTeam";
 import { NotFoundError, serverFetchOrLogin } from "@/lib/api";
+import { getTheme, onSurface } from "@/lib/theme";
 
 /**
  * One post, in full. This is where a "read" mission lands: loading it records
@@ -52,6 +54,10 @@ export default async function PostPage({ params }: { params: Promise<{ locale: s
       ) : null}
 
       <PostCard post={post} />
+
+      {post.partnerIds.length > 0 ? (
+        <ThankTeam unitIds={post.partnerIds} themeLive={onSurface(await getTheme(), "feed")} />
+      ) : null}
     </div>
   );
 }

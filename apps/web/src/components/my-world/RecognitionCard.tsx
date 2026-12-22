@@ -7,6 +7,7 @@ import { formatRelative } from "@/lib/format";
 
 export function RecognitionCard({ recognition, onOpen }: { recognition: ReceivedRecognition; onOpen: () => void }) {
   const t = useTranslations("myWorld");
+  const tTheme = useTranslations("theme");
   const locale = useLocale();
 
   return (
@@ -30,6 +31,7 @@ export function RecognitionCard({ recognition, onOpen }: { recognition: Received
         <span className="mt-1 line-clamp-2 block text-base font-medium leading-relaxed text-content">{recognition.reason}</span>
         <span className="mt-2 block text-sm text-content-muted">
           {recognition.giverName ? t("recognition.from", { name: recognition.giverName }) : t("recognition.fromUnknown")}
+          {recognition.giverUnit ? <> {tTheme("giverUnit", { unit: recognition.giverUnit })}</> : null}
           <span aria-hidden="true"> · </span>
           {formatRelative(recognition.awardedAt, locale)}
         </span>

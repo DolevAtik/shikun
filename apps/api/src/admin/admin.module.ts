@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { HomeModule } from "../home/home.module";
+import { ThemeModule } from "../theme/theme.module";
 import { ProgressionModule } from "../progression/progression.module";
 import { AdminController } from "./admin.controller";
 import { AdminHomeController } from "./home.controller";
@@ -22,11 +23,13 @@ import { AdminEmployeesRepository } from "./employees.repository";
 import { EventsController } from "./events.controller";
 import { SearchService } from "./search.service";
 import { TelemetryService } from "./telemetry.service";
+import { AdminThemeAnalyticsController, AdminThemesController, AdminUnitsController } from "./theme.controller";
+import { AdminThemeService } from "./theme.service";
 import { AdminQuestsController, AdminWorldMetricsController } from "./world.controller";
 import { AdminWorldService } from "./world.service";
 
 @Module({
-  imports: [HomeModule, ProgressionModule],
+  imports: [HomeModule, ProgressionModule, ThemeModule],
   controllers: [
     AdminController,
     EventsController,
@@ -40,6 +43,9 @@ import { AdminWorldService } from "./world.service";
     AdminServicesController,
     AdminSessionsController,
     AdminCommunityController,
+    AdminThemesController,
+    AdminUnitsController,
+    AdminThemeAnalyticsController,
   ],
   providers: [
     DashboardService,
@@ -54,6 +60,7 @@ import { AdminWorldService } from "./world.service";
     AdminHomeDataService,
     AdminServicesService,
     AdminCommunityService,
+    AdminThemeService,
   ],
   exports: [AuditService, TelemetryService],
 })

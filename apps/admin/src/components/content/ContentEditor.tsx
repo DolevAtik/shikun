@@ -87,6 +87,9 @@ interface Form {
   thumbnailUrl: string;
   durationSeconds: string;
   isVideoOfWeek: boolean;
+  partnerDepartmentIds: string[];
+  partnerDistrictIds: string[];
+  tags: string;
 }
 
 function formFrom(item: AdminContentDetail | undefined, kind: ContentKind): Form {
@@ -117,12 +120,26 @@ function formFrom(item: AdminContentDetail | undefined, kind: ContentKind): Form
     thumbnailUrl: item?.thumbnailUrl ?? "",
     durationSeconds: item?.durationSeconds != null ? String(item.durationSeconds) : "",
     isVideoOfWeek: item?.isVideoOfWeek ?? false,
+    partnerDepartmentIds: item?.partnerDepartmentIds ?? [],
+    partnerDistrictIds: item?.partnerDistrictIds ?? [],
+    tags: (item?.tags ?? []).join(", "),
   };
 }
 
 const text = (value: string) => (value.trim() ? value.trim() : null);
 const int = (value: string) => (value.trim() ? Number.parseInt(value, 10) : null);
 const pickId = (value: string) => (value === NONE ? null : value);
+/** "יחד-בונים, מכרזים" → ["יחד-בונים", "מכרזים"]. */
+const tagList = (value: string) => [...new Set(value.split(/[,،\n]/).map((tag) => tag.trim()).filter(Boolean))];
+
+/** Who worked on it, and how it is tagged. Two or more partner units make it a collaboration. */
+function themeFields(form: Form) {
+  return {
+    partnerDepartmentIds: form.partnerDepartmentIds,
+    partnerDistrictIds: form.partnerDistrictIds,
+    tags: tagList(form.tags),
+  };
+}
 
 /** The kind's own fields, shaped for both create and PATCH. */
 function kindFields(form: Form) {
@@ -225,6 +242,7 @@ export function ContentEditor({
         publishedAt: scheduledIso,
         publish,
         ...(has("channel", form.kind) ? { channelSlug: form.channelSlug as ChannelSlug } : {}),
+        ...themeFields(form),
         ...stripNulls(kindFields(form)),
       };
       return api.post<AdminContentDetail>("/admin/content", payload);
@@ -250,6 +268,7 @@ export function ContentEditor({
         // would silently vanish from the employee app.
         ...(scheduledIso ? { publishedAt: scheduledIso } : {}),
         ...(has("channel", form.kind) ? { channelSlug: form.channelSlug as ChannelSlug } : {}),
+        ...themeFields(form),
         ...kindFields(form),
       };
       const saved = await api.patch<AdminContentDetail>(`/admin/content/${item!.id}`, payload);
@@ -537,6 +556,30 @@ export function ContentEditor({
               <AudiencePicker value={form.audience} onChange={(value) => set("audience", value)} />
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("form.collaboration")}</CardTitle>
+              <CardDescription>{t("form.collaborationHint")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <PartnerPicker
+                legend={t("form.partnerDepartments")}
+                options={org.departments.map((unit) => ({ id: unit.id, name: locale === "en" ? unit.nameEn : unit.nameHe }))}
+                value={form.partnerDepartmentIds}
+                onChange={(value) => set("partnerDepartmentIds", value)}
+              />
+              <PartnerPicker
+                legend={t("form.partnerDistricts")}
+                options={org.districts.map((unit) => ({ id: unit.id, name: locale === "en" ? unit.nameEn : unit.nameHe }))}
+                value={form.partnerDistrictIds}
+                onChange={(value) => set("partnerDistrictIds", value)}
+              />
+              <Field id="content-tags" label={t("form.tags")} hint={t("form.tagsHint")} error={fieldErrors.tags}>
+                <Input id="content-tags" value={form.tags} onChange={(event) => set("tags", event.target.value)} />
+              </Field>
+            </CardContent>
+          </Card>
         </div>
 
         <div className="space-y-6">
@@ -607,6 +650,47 @@ export function ContentEditor({
         onConfirm={() => archive.mutate()}
       />
     </div>
+  );
+}
+
+function PartnerPicker({
+  legend,
+  options,
+  value,
+  onChange,
+}: {
+  legend: string;
+  options: { id: string; name: string }[];
+  value: string[];
+  onChange: (next: string[]) => void;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-medium text-content">{legend}</legend>
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const on = value.includes(option.id);
+          return (
+            <label
+              key={option.id}
+              className={
+                on
+                  ? "flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-brand bg-brand-soft px-3 text-sm font-medium text-content has-[:focus-visible]:shadow-focus"
+                  : "flex min-h-9 cursor-pointer items-center gap-2 rounded-full border border-line px-3 text-sm text-content has-[:focus-visible]:shadow-focus"
+              }
+            >
+              <input
+                type="checkbox"
+                className="sr-only"
+                checked={on}
+                onChange={() => onChange(on ? value.filter((id) => id !== option.id) : [...value, option.id])}
+              />
+              {option.name}
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }
 

@@ -1,4 +1,4 @@
-import type { HomeSection } from "@moch/contracts";
+import type { HomeSection, MonthlyTheme } from "@moch/contracts";
 import { Avatar, Card, Chip, SectionHeader } from "@moch/ui";
 import {
   AlertTriangle,
@@ -14,9 +14,11 @@ import {
 } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { BuildingCoverArt, SkylineStrip } from "@/components/CityBackdrop";
+import { CeoVideo } from "@/components/home/CeoVideo";
 import { RegisterButton } from "@/components/home/RegisterButton";
 import { VideoOfWeekCard } from "@/components/home/VideoOfWeekCard";
 import { MediaImage } from "@/components/MediaImage";
+import { ThemeSection } from "@/components/theme/ThemeSection";
 import { ICONS } from "@/components/icons";
 import { Link } from "@/i18n/routing";
 import { formatDate, formatDateTime, formatMonthDay, formatNumber, formatRelative } from "@/lib/format";
@@ -27,6 +29,8 @@ interface Props {
   firstName: string;
   /** Resolved server-side, so the greeting matches the viewer's clock. */
   greeting: "MORNING" | "AFTERNOON" | "EVENING";
+  /** The live monthly theme, when Home is one of its surfaces. */
+  theme?: MonthlyTheme | null;
 }
 
 /**
@@ -34,8 +38,9 @@ interface Props {
  * against the viewer's audience. This file draws them; it decides nothing about
  * who sees what.
  */
-export async function HomeSectionView({ section, locale, firstName, greeting }: Props) {
+export async function HomeSectionView({ section, locale, firstName, greeting, theme = null }: Props) {
   const t = await getTranslations("home");
+  const tTheme = await getTranslations("theme");
 
   // The greeting is the only section with no heading of its own — asking for one
   // would look up a message key that does not exist.
@@ -49,7 +54,11 @@ export async function HomeSectionView({ section, locale, firstName, greeting }: 
           <h1 className="text-2xl font-bold tracking-tight text-content">
             {t(`greeting.${greeting}` as never, { name: firstName })}
           </h1>
-          <p className="mt-1 text-content-muted">{t("greetingSub")}</p>
+          <p className="mt-1 text-content-muted">
+            {theme
+              ? tTheme("greeting", { name: locale === "he" ? theme.nameHe : theme.nameEn })
+              : t("greetingSub")}
+          </p>
         </section>
       );
 
@@ -183,6 +192,12 @@ export async function HomeSectionView({ section, locale, firstName, greeting }: 
               </div>
             </div>
 
+            {message.videoUrl ? (
+              <div className="mt-4">
+                <CeoVideo url={message.videoUrl} title={message.title} />
+              </div>
+            ) : null}
+
             <h3 className="mt-4 text-lg font-semibold text-content">{message.title}</h3>
             {/* The Director-General writes in paragraphs. Respect them. */}
             <div className="mt-2 flex flex-col gap-3 text-[0.95rem] leading-relaxed text-content">
@@ -271,6 +286,7 @@ export async function HomeSectionView({ section, locale, firstName, greeting }: 
                       {event.isRegistered ? (
                         <Chip className="bg-brand-soft text-brand">{t("registered")}</Chip>
                       ) : null}
+                      {event.isJoint ? <JointChip label={tTheme("joint")} /> : null}
                     </div>
 
                     <div className="mt-auto flex items-center justify-between gap-2 pt-3">
@@ -317,6 +333,11 @@ export async function HomeSectionView({ section, locale, firstName, greeting }: 
                     </h3>
                     {project.city ? (
                       <p className="mt-0.5 text-xs text-content-muted">{project.city}</p>
+                    ) : null}
+                    {project.partners.length ? (
+                      <p className="mt-1 text-xs text-content-muted">
+                        {tTheme("partners", { names: project.partners.join(" · ") })}
+                      </p>
                     ) : null}
 
                     {project.housingUnits ? (
@@ -399,6 +420,7 @@ export async function HomeSectionView({ section, locale, firstName, greeting }: 
                       ) : null}
                     </p>
                   </div>
+                  {training.isJoint ? <JointChip label={tTheme("joint")} /> : null}
                   {training.isRegistered ? (
                     <Chip className="bg-success-soft text-success">{t("registered")}</Chip>
                   ) : (
@@ -509,15 +531,27 @@ export async function HomeSectionView({ section, locale, firstName, greeting }: 
                     src={recognition.recipient.avatarUrl}
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-sm font-semibold text-content">
-                        {recognition.recipient.fullName}
-                      </p>
+                    {/* One sentence that says who thanks whom; the reason is their words. */}
+                    <p className="text-sm text-content">
+                      {recognition.giver
+                        ? t.rich("recognitionLine", {
+                            giver: recognition.giver.fullName,
+                            recipient: recognition.recipient.fullName,
+                            b: (chunks) => <strong className="font-semibold">{chunks}</strong>,
+                          })
+                        : <strong className="font-semibold">{recognition.recipient.fullName}</strong>}
+                    </p>
+                    <p className="mt-1.5 text-sm leading-snug text-content">״{recognition.reason}״</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
                       <Chip color={recognition.badge.color}>
                         {locale === "he" ? recognition.badge.nameHe : recognition.badge.nameEn}
                       </Chip>
+                      {recognition.fromUnit && recognition.toUnit ? (
+                        <span className="text-xs text-content-muted">
+                          {tTheme("crossUnit", { from: recognition.fromUnit, to: recognition.toUnit })}
+                        </span>
+                      ) : null}
                     </div>
-                    <p className="mt-1 text-sm leading-snug text-content-muted">{recognition.reason}</p>
                   </div>
                 </Card>
               </li>
@@ -526,9 +560,17 @@ export async function HomeSectionView({ section, locale, firstName, greeting }: 
         </section>
       );
 
+    case "MONTHLY_THEME":
+      return <ThemeSection data={section.data} title={section.title} locale={locale} />;
+
     default:
       return null;
   }
+}
+
+/** "מפגש משותף" — a session two or more units host together. */
+function JointChip({ label }: { label: string }) {
+  return <Chip className="bg-[var(--theme-accent-soft,var(--brand-blue-soft))] text-[var(--theme-accent,var(--brand-blue))]">{label}</Chip>;
 }
 
 /**

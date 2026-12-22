@@ -75,18 +75,20 @@ const CHANNEL_SEED = [
 
 const HOME_SECTIONS = [
   { type: "GREETING", order: 0 },
-  { type: "EMERGENCY", order: 1 },
-  { type: "ANNOUNCEMENTS", order: 2 },
-  { type: "WEEKLY_SUMMARY", order: 3 },
-  { type: "KEY_NUMBERS", order: 4 },
-  { type: "EVENTS", order: 5 },
-  { type: "PROJECTS", order: 6 },
-  { type: "VIDEO_OF_WEEK", order: 7 },
-  { type: "TRAININGS", order: 8 },
-  { type: "CAREERS", order: 9 },
-  { type: "BIRTHDAYS", order: 10 },
-  { type: "RECOGNITION", order: 11 },
-  { type: "CEO_MESSAGE", order: 12 },
+  // Returns nothing — and is dropped — while no monthly theme is live.
+  { type: "MONTHLY_THEME", order: 1 },
+  { type: "CEO_MESSAGE", order: 2 },
+  { type: "EMERGENCY", order: 3 },
+  { type: "ANNOUNCEMENTS", order: 4 },
+  { type: "WEEKLY_SUMMARY", order: 5 },
+  { type: "KEY_NUMBERS", order: 6 },
+  { type: "EVENTS", order: 7 },
+  { type: "PROJECTS", order: 8 },
+  { type: "VIDEO_OF_WEEK", order: 9 },
+  { type: "TRAININGS", order: 10 },
+  { type: "CAREERS", order: 11 },
+  { type: "BIRTHDAYS", order: 12 },
+  { type: "RECOGNITION", order: 13 },
 ] as const;
 
 const FIRST_NAMES = [
@@ -131,6 +133,7 @@ async function main() {
   await seedRecognition(users);
   await seedContent({ users, districts, departments, channels });
   await seedProgress(users);
+  await seedTheme({ users, districts, departments, channels });
 
   console.log("\nSeed complete.\n");
   printLogins();
@@ -163,6 +166,7 @@ async function resetAll() {
   await prisma.quickAction.deleteMany();
   await prisma.weeklySummary.deleteMany();
   await prisma.homeSectionConfig.deleteMany();
+  await prisma.monthlyTheme.deleteMany();
   await prisma.departmentQuestReward.deleteMany();
   await prisma.user.deleteMany();
   await prisma.department.deleteMany();
@@ -439,14 +443,21 @@ async function seedWeeklySummary() {
 
 async function seedRecognition(users: User[]) {
   const pick = (index: number) => users[index % users.length]!;
-
-  await prisma.recognition.createMany({
-    data: [
-      { recipientId: pick(12).id, badge: "KNOWLEDGE_SHARER", reason: "העבירה סדנה על תכנון סטטוטורי לכל רכזי התכנון במחוזות", awardedAt: daysAgo(2) },
-      { recipientId: pick(19).id, badge: "DISTRICT_AMBASSADOR", reason: "חיבר בין מחוז דרום למטה בפרויקט נווה מדבר", awardedAt: daysAgo(5) },
-      { recipientId: pick(27).id, badge: "INNOVATION_CHAMPION", reason: "יזם את אוטומציית דוחות הפיקוח שחסכה כ-30 שעות עבודה בחודש", awardedAt: daysAgo(9) },
-    ],
-  });
+  // Every thanks has someone who said it: [giver, recipient, badge, reason, days ago].
+  const rows: [User, User, "KNOWLEDGE_SHARER" | "DISTRICT_AMBASSADOR" | "INNOVATION_CHAMPION", string, number][] = [
+    [pick(15), pick(12), "KNOWLEDGE_SHARER", "העבירה סדנה על תכנון סטטוטורי לכל רכזי התכנון במחוזות", 2],
+    [pick(23), pick(19), "DISTRICT_AMBASSADOR", "חיבר בין מחוז דרום למטה בפרויקט נווה מדבר", 5],
+    [pick(31), pick(27), "INNOVATION_CHAMPION", "יזם את אוטומציית דוחות הפיקוח שחסכה כ-30 שעות עבודה בחודש", 9],
+  ];
+  for (const [giver, recipient, badge, reason, ago] of rows) {
+    const crossUnit =
+      giver.departmentId !== recipient.departmentId ||
+      giver.districtId !== recipient.districtId ||
+      giver.organizationId !== recipient.organizationId;
+    await prisma.recognition.create({
+      data: { giverId: giver.id, recipientId: recipient.id, badge, reason, awardedAt: daysAgo(ago), crossUnit },
+    });
+  }
 }
 
 /**
@@ -643,9 +654,10 @@ async function seedContent({ users, districts, departments, channels }: SeedCont
         "וכי מישהו באגף המשפטי ענה לשאלה בשש בערב.\n\n" +
         "המקום הזה, שאתם קוראים בו עכשיו, נבנה כדי שהעבודה הזאת תהיה גלויה. שמה שקורה במחוז אחד ייראה בשני, " +
         "ושלא נצטרך לחכות לישיבת הנהלה כדי לדעת מה הצליח.\n\n" +
-        "תודה על העבודה. היא נראית.",
+        "תודה על העבודה. היא נושאת פרי.",
       authorId: mankal.id, publishedAt: daysAgo(4),
-      ceoMessage: { create: {} },
+      // Served by the web app from apps/web/public/videos.
+      ceoMessage: { create: { videoUrl: "/videos/ceo-message.mp4" } },
     },
   });
 
@@ -981,6 +993,266 @@ async function seedTags(): Promise<Map<string, string>> {
     map.set(label, tag.id);
   }
   return map;
+}
+
+// ─── Monthly theme: "יחד בונים" ──────────────────────────────────────────────
+
+/**
+ * The first monthly theme, collaboration between units, scheduled for the
+ * month the seed runs in so it is always visible locally. See
+ * docs/planning/monthly-theme-collaboration.md.
+ *
+ * Unit cards describe what the real units do in general terms; the people,
+ * the stories and the thank-yous are fictional, like everything else here.
+ */
+const UNIT_CARDS: Record<string, { aboutHe: string; askAboutHe: string[]; contactEmail?: string }> = {
+  finance: { aboutHe: "מנהל את התקציב השוטף של המשרד, התשלומים לספקים והדיווח הכספי.", askAboutHe: ["תשלום לספק", "החזר הוצאות", "התחייבות תקציבית"] },
+  digital: { aboutHe: "מפתח ומתחזק את המערכות הדיגיטליות של המשרד, כולל הבית הדיגיטלי.", askAboutHe: ["הרשאות למערכת", "תקלה במחשב", "פיתוח טופס דיגיטלי"], contactEmail: "digital@moch.gov.il" },
+  budget: { aboutHe: "מתכנן ומקצה את תקציבי הפיתוח לפרויקטי דיור ולתשתיות ברשויות.", askAboutHe: ["תקציב פרויקט", "הסכמי גג", "העברה לרשות מקומית"] },
+  assets: { aboutHe: "מנהל את נכסי המשרד ואת הקשר עם החברות הממשלתיות לדיור.", askAboutHe: ["נכסי המשרד", "עמידר וחלמיש"] },
+  contractors: { aboutHe: "רושם ומפקח על קבלנים לעבודות הנדסה בנאיות בישראל.", askAboutHe: ["סיווג קבלן", "רישום קבלן", "תלונה על קבלן"] },
+  marketing: { aboutHe: "משווק קרקעות ודירות בתוכניות הדיור הממשלתיות, כולל דירה בהנחה.", askAboutHe: ["הגרלות דירה בהנחה", "שיווק קרקע", "מחיר למשתכן"] },
+  planning: { aboutHe: "מוביל את תכנון שכונות המגורים החדשות מול מוסדות התכנון.", askAboutHe: ["תוכנית מתאר", "ועדה מחוזית", "תכנון שכונה"] },
+  "buyer-protection": { aboutHe: "מגן על רוכשי דירות מול יזמים וקבלנים, ומטפל בפניות הציבור.", askAboutHe: ["חוק המכר", "ערבות חוק מכר", "פניית רוכש"] },
+  minorities: { aboutHe: "מקדם תכנון ודיור ביישובי החברה הערבית, הדרוזית והבדואית.", askAboutHe: ["דיור ביישובי מיעוטים", "תוכניות ממשלתיות ייעודיות"] },
+  economics: { aboutHe: "מנתח את שוק הדיור ומספק נתונים ותחזיות לקבלת החלטות.", askAboutHe: ["נתוני שוק הדיור", "מחירי דירות", "ניתוח כלכלי לפרויקט"] },
+  procurement: { aboutHe: "אחראי על רכש, מכרזים, לוגיסטיקה ומשאבי אנוש במשרד.", askAboutHe: ["מכרז", "הזמנת רכש", "קליטת עובד"] },
+  "housing-aid": { aboutHe: "מעניק סיוע בשכר דירה, דיור ציבורי ומשכנתאות לזכאים.", askAboutHe: ["זכאות לסיוע", "דיור ציבורי", "משכנתא לזכאים"] },
+  rural: { aboutHe: "מלווה את ההתיישבות הכפרית: מושבים, קיבוצים והרחבות.", askAboutHe: ["הרחבת יישוב", "בנייה כפרית"] },
+  legal: { aboutHe: "מייעצת משפטית לכל יחידות המשרד, מנסחת הסכמים ומייצגת בהליכים.", askAboutHe: ["חוות דעת משפטית", "נוסח הסכם", "מכרז — היבט משפטי"], contactEmail: "legal@moch.gov.il" },
+};
+
+const DISTRICT_CARDS: Record<string, { aboutHe: string; askAboutHe: string[] }> = {
+  NORTH: { aboutHe: "מלווה פרויקטי דיור ותכנון בגליל, בעמקים וברמת הגולן.", askAboutHe: ["פרויקטים בצפון", "רשויות בגליל"] },
+  HAIFA: { aboutHe: "מוביל את ההתחדשות העירונית והפיקוח על הבנייה במרחב חיפה והקריות.", askAboutHe: ["התחדשות עירונית בחיפה", "פיקוח בנייה"] },
+  CENTER: { aboutHe: "מטפל במתחמי דיור גדולים במרכז הארץ ובשרון.", askAboutHe: ["מתחם הרכבת לוד", "פרויקטים במרכז"] },
+  JERUSALEM: { aboutHe: "מלווה תכנון, פינוי-בינוי ושיווק בירושלים ובסביבתה.", askAboutHe: ["פינוי-בינוי בירושלים", "שיווק בירושלים"] },
+  SOUTH: { aboutHe: "מוביל את פיתוח השכונות החדשות בנגב ובערי הדרום.", askAboutHe: ["שכונות בנגב", "אכלוס בדרום"] },
+};
+
+async function seedTheme({ users, districts, departments, channels }: SeedContentArgs) {
+  const dept = (slug: string) => departments.find((d) => d.slug === slug)!;
+  const district = (code: string) => districts.find((d) => d.code === code)!;
+  const channel = (slug: string) => channels.find((c) => c.slug === slug)!.id;
+  const user = (email: string) => users.find((u) => u.email === email)!;
+
+  // Unit cards for the directory.
+  for (const [slug, card] of Object.entries(UNIT_CARDS)) {
+    await prisma.department.update({ where: { id: dept(slug).id }, data: card });
+  }
+  for (const [code, card] of Object.entries(DISTRICT_CARDS)) {
+    await prisma.district.update({ where: { id: district(code).id }, data: card });
+  }
+
+  // A few people who chose to say what they can help with. נועה has not — her profile shows the empty, inviting state.
+  const helpers: [string, string[]][] = [
+    ["haifa.employee@moch.gov.il", ["פיקוח בנייה", "בטיחות באתר"]],
+    ["jerusalem.employee@moch.gov.il", ["תוכנית מתאר", "פינוי-בינוי"]],
+    ["manager@moch.gov.il", ["ועדה מחוזית", "תכנון שכונה"]],
+    ["editor@moch.gov.il", ["כתיבה נגישה", "פרסום בבית הדיגיטלי"]],
+    ["hr@moch.gov.il", ["קליטת עובד", "מנטורינג"]],
+    ["admin@moch.gov.il", ["הרשאות למערכת", "אקסל"]],
+  ];
+  for (const [email, askMeAbout] of helpers) {
+    await prisma.user.update({ where: { email }, data: { askMeAbout } });
+  }
+  const others = users.filter((u) => !u.email.endsWith("@moch.gov.il") || u.email.startsWith("user"));
+  const topics = ["מכרזים", "נתוני שוק", "חוק המכר", "אקסל", "שיווק קרקע", "דיור ציבורי", "תקציב פרויקט", "GIS ומיפוי"];
+  for (const [index, person] of others.slice(0, 16).entries()) {
+    await prisma.user.update({
+      where: { id: person.id },
+      data: { askMeAbout: [topics[index % topics.length]!, topics[(index + 3) % topics.length]!] },
+    });
+  }
+
+  // Projects that more than one unit works on.
+  const projects = await prisma.project.findMany({ orderBy: { order: "asc" } });
+  const partnersFor: Record<number, { d: string[]; z: string[] }> = {
+    0: { d: ["planning", "legal"], z: [] },
+    2: { d: ["planning", "marketing", "budget"], z: [] },
+    3: { d: ["planning", "housing-aid"], z: [] },
+  };
+  for (const [index, project] of projects.entries()) {
+    const partners = partnersFor[index];
+    if (!partners) continue;
+    await prisma.project.update({
+      where: { id: project.id },
+      data: { partnerDepartmentIds: partners.d.map((slug) => dept(slug).id), partnerDistrictIds: partners.z.map((code) => district(code).id) },
+    });
+  }
+
+  // The theme tag and four collaboration stories.
+  const TAG = "יחד-בונים";
+  const tag = await prisma.tag.create({ data: { slug: TAG, label: "יחד בונים" } });
+  const editor = user("editor@moch.gov.il");
+  const haifaManager = user("haifa.manager@moch.gov.il");
+  const stories = [
+    {
+      channel: "success-stories",
+      title: "חיפה והלשכה המשפטית: היתר לקריית אליעזר בשלושה שבועות במקום שלושה חודשים",
+      body:
+        "צוות הפיקוח במחוז חיפה והלשכה המשפטית ישבו יחד על כל ההסכמים של שלב ב' בקריית אליעזר, במקום להעביר אותם הלוך ושוב בדואר. " +
+        "שלוש פגישות עבודה, מסמך אחד משותף, ושאלה פתוחה אחת שנסגרה בטלפון. ההיתר יצא בתוך שלושה שבועות.",
+      author: haifaManager, districtId: district("HAIFA").id, daysAgo: 1,
+      d: ["legal"], z: ["HAIFA"],
+      image: "https://images.unsplash.com/photo-1521791136064-7986c2920216?w=1200&q=80",
+      alt: "שני אנשים לוחצים ידיים מעל שולחן עבודה",
+    },
+    {
+      channel: "districts",
+      title: "דרום ומינהל הסיוע בדיור: עמדת שירות אחת לתושבי נווה מדבר",
+      body:
+        "במקום שתושב יפנה פעם למחוז ופעם למינהל הסיוע, הוקמה בבאר שבע עמדה משותפת פעם בשבוע. נציג משני הצדדים יושב באותו חדר, " +
+        "ופנייה שהייתה לוקחת שבועיים נסגרת לרוב באותו יום.",
+      author: editor, districtId: district("SOUTH").id, daysAgo: 2,
+      d: ["housing-aid"], z: ["SOUTH"],
+    },
+    {
+      channel: "success-stories",
+      title: "כלכלה ושיווק: לוח נתונים משותף לקביעת מחירי מטרה",
+      body:
+        "אגף ניתוח כלכלי ואגף השיווק בנו יחד לוח אחד שמציג את נתוני השוק לצד תוצאות ההגרלות. " +
+        "צוותי השיווק במחוזות כבר משתמשים בו לפני כל הגרלה, והשאלות שהיו מגיעות במייל ירדו בחצי.",
+      author: editor, daysAgo: 3,
+      d: ["economics", "marketing"], z: [],
+    },
+    {
+      channel: "innovation",
+      title: "טופס דיגיטלי אחד במקום ארבעה: אגף הדיגיטל ומינהל הסיוע",
+      body:
+        "ארבעה טפסי נייר לבקשת סיוע בשכר דירה הפכו לטופס דיגיטלי אחד. אגף הטכנולוגיות בנה, מינהל הסיוע הגדיר את השדות, והלשכה המשפטית אישרה את הנוסח.",
+      author: editor, daysAgo: 4,
+      d: ["digital", "housing-aid", "legal"], z: [],
+    },
+  ];
+  const storyIds: string[] = [];
+  for (const story of stories) {
+    const created = await prisma.contentItem.create({
+      data: {
+        kind: "FEED_POST", status: "PUBLISHED",
+        title: story.title, body: story.body,
+        authorId: story.author.id,
+        districtId: story.districtId ?? null,
+        publishedAt: daysAgo(story.daysAgo),
+        partnerDepartmentIds: story.d.map((slug) => dept(slug).id),
+        partnerDistrictIds: story.z.map((code) => district(code).id),
+        feedPost: { create: { channelId: channel(story.channel) } },
+        tags: { connect: [{ id: tag.id }] },
+        ...(story.image
+          ? { media: { create: [{ kind: "IMAGE" as const, url: story.image, alt: story.alt ?? null, order: 0 }] } }
+          : {}),
+      },
+    });
+    storyIds.push(created.id);
+  }
+
+  // Two joint sessions: hosted by more than one unit.
+  const hr = user("hr@moch.gov.il");
+  await prisma.contentItem.create({
+    data: {
+      kind: "EVENT", status: "PUBLISHED",
+      title: "בוקר היכרות: תכנון, משפטית ומחוזות",
+      body: "שעתיים של היכרות בין צוותי התכנון במטה, הלשכה המשפטית ורכזי התכנון במחוזות. כל יחידה מציגה במה היא יכולה לעזור, ומה היא צריכה מהאחרות.",
+      authorId: hr.id, publishedAt: daysAgo(2),
+      partnerDepartmentIds: [dept("planning").id, dept("legal").id],
+      partnerDistrictIds: [district("HAIFA").id, district("JERUSALEM").id],
+      tags: { connect: [{ id: tag.id }] },
+      event: { create: { startsAt: daysFromNow(3), endsAt: daysFromNow(3), location: "בית המשרד, ירושלים — אולם 3", isOnline: false, imageUrl: photo("1556761175-5973dc0f32e7"), capacity: 80 } },
+    },
+  });
+  await prisma.contentItem.create({
+    data: {
+      kind: "TRAINING", status: "PUBLISHED",
+      title: "סדנה משותפת: לעבוד עם נתונים בין יחידות",
+      body: "אגף ניתוח כלכלי ואגף הדיגיטל מלמדים יחד איך מושכים נתונים מהמערכות, ואיך משתפים אותם עם יחידה אחרת בלי לשלוח קבצים.",
+      authorId: hr.id, publishedAt: daysAgo(1),
+      partnerDepartmentIds: [dept("economics").id, dept("digital").id],
+      tags: { connect: [{ id: tag.id }] },
+      training: { create: { startsAt: daysFromNow(6), format: "ONLINE", capacity: 50 } },
+    },
+  });
+
+  // Thank-yous that crossed a unit line, with a giver this time, so the wall and the mosaic have something true to show.
+  const thanks: [string, string, "BRIDGE_BUILDER" | "KNOWLEDGE_SHARER" | "COMMUNITY_CONTRIBUTOR", string, number][] = [
+    ["haifa.employee@moch.gov.il", "editor@moch.gov.il", "BRIDGE_BUILDER", "עזרה לנו לנסח את העדכון לתושבים כך שכולם הבינו אותו בפעם הראשונה", 1],
+    ["jerusalem.employee@moch.gov.il", "manager@moch.gov.il", "KNOWLEDGE_SHARER", "הסביר לצוות שלנו את כל שלבי הוועדה המחוזית לפני הדיון החשוב", 2],
+    ["hr@moch.gov.il", "haifa.manager@moch.gov.il", "BRIDGE_BUILDER", "פתח את הדלת לחניכים מהמטה להתלוות לסיורי הפיקוח במחוז", 3],
+    ["admin@moch.gov.il", "jerusalem.employee@moch.gov.il", "COMMUNITY_CONTRIBUTOR", "נתנה משוב מפורט על הטופס החדש שחסך לנו שבוע של תיקונים", 4],
+  ];
+  for (const [giverEmail, recipientEmail, badge, reason, ago] of thanks) {
+    const giver = user(giverEmail);
+    const recipient = user(recipientEmail);
+    const crossUnit =
+      giver.departmentId !== recipient.departmentId ||
+      giver.districtId !== recipient.districtId ||
+      giver.organizationId !== recipient.organizationId;
+    await prisma.recognition.create({
+      data: { giverId: giver.id, recipientId: recipient.id, badge, reason, awardedAt: daysAgo(ago), crossUnit },
+    });
+  }
+
+  // Some colleagues read the stories, so the shared mosaic starts with real tiles. נועה has not — her first read is hers to make.
+  const readers = users.filter((u) => u.email !== "employee@moch.gov.il").slice(0, 24);
+  for (const [index, reader] of readers.entries()) {
+    const storyId = storyIds[index % storyIds.length]!;
+    await prisma.contentRead.create({ data: { userId: reader.id, contentItemId: storyId, readAt: daysAgo(index % 3) } });
+  }
+
+  // The theme itself, for this Jerusalem month, with a unit spotlight for every week.
+  const month = jerusalemMonth(new Date());
+  const [year, monthIndex] = month.split("-").map(Number);
+  const startsAt = jerusalemMidnightOf(`${month}-01`);
+  const next = monthIndex === 12 ? `${year! + 1}-01` : `${year}-${String(monthIndex! + 1).padStart(2, "0")}`;
+  const endsAt = jerusalemMidnightOf(`${next}-01`);
+
+  const theme = await prisma.monthlyTheme.create({
+    data: {
+      slug: "collaboration",
+      month,
+      startsAt,
+      endsAt,
+      status: "SCHEDULED",
+      nameHe: "יחד בונים",
+      nameEn: "Building Together",
+      taglineHe: "שיתוף פעולה בין היחידות של המשרד",
+      taglineEn: "Collaboration between the Ministry's units",
+      accent: "brand",
+      icon: "users",
+      tagSlug: TAG,
+      surfaces: ["header", "login", "home", "feed", "services", "myWorld", "profile"],
+      goalTarget: 120,
+      goalRewardHe: "בוקר משותף לכל היחידות בסוף החודש",
+    },
+  });
+
+  const spotlightUnits: { departmentId?: string; districtId?: string; noteHe: string }[] = [
+    { departmentId: dept("legal").id, noteHe: "שאלה משפטית קטנה? עדיף לשאול מוקדם, בטלפון, מאשר לחכות לחוות דעת מלאה." },
+    { districtId: district("SOUTH").id, noteHe: "המחוז מארח השבוע עמדת שירות משותפת עם מינהל הסיוע בדיור." },
+    { departmentId: dept("economics").id, noteHe: "צריכים נתון על שוק הדיור לפני ישיבה? כתבו לנו, ונחזור עם מספר אחד ברור." },
+    { departmentId: dept("planning").id, noteHe: "רכזי התכנון במטה ובמחוזות נפגשים השבוע — בואו להכיר." },
+    { departmentId: dept("housing-aid").id, noteHe: "מה קורה לבקשת סיוע אחרי שהיא נשלחת, ואיך אפשר לעזור לתושב לעקוב." },
+  ];
+  let week = startOfWeek(new Date(startsAt.getTime() + 12 * 3_600_000));
+  for (let index = 0; week < endsAt && index < spotlightUnits.length; index++) {
+    const weekOf = new Date(`${week.getFullYear()}-${String(week.getMonth() + 1).padStart(2, "0")}-${String(week.getDate()).padStart(2, "0")}T00:00:00.000Z`);
+    await prisma.monthlyThemeSpotlight.create({ data: { themeId: theme.id, weekOf, ...spotlightUnits[index]! } });
+    week = new Date(week.getTime() + 7 * 86_400_000);
+  }
+}
+
+/** 00:00 in Jerusalem on `day`, as an instant — the same rule as apps/api/src/theme/theme-window.ts. */
+function jerusalemMidnightOf(day: string): Date {
+  const offset = (instant: Date) => {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Jerusalem", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }).formatToParts(instant);
+    const get = (type: string) => Number(parts.find((part) => part.type === type)!.value);
+    return (Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute")) - instant.getTime()) / 60_000;
+  };
+  const [y, m, d] = day.split("-").map(Number);
+  const guess = new Date(Date.UTC(y!, m! - 1, d!));
+  const first = new Date(guess.getTime() - offset(guess) * 60_000);
+  return new Date(guess.getTime() - offset(first) * 60_000);
 }
 
 function daysAgo(days: number): Date {

@@ -107,6 +107,10 @@ export const FeedPostSchema = z.object({
   tags: z.array(TagSchema),
   districtName: z.string().nullable(),
   districtColor: z.string().nullable(),
+  /** Names of the units that worked on it (partners), as opposed to who sees it. */
+  partners: z.array(z.string()).default([]),
+  /** The partner units' ids, departments and districts — for "thank the team". */
+  partnerIds: z.array(z.string()).default([]),
   publishedAt: z.string(),
   likeCount: z.number(),
   commentCount: z.number(),

@@ -18,6 +18,7 @@ import { PrismaService } from "../common/prisma/prisma.service";
 import { RULES, worldForChannel } from "../progression/rules";
 import { WorldService } from "../world/world.service";
 import { TtlCache } from "../common/ttl-cache";
+import { partnerNamesFrom, ThemeService, type UnitNames } from "../theme/theme.service";
 import { toUserSummary, USER_INCLUDE } from "../users/user.mapper";
 
 const POST_INCLUDE = {
@@ -39,6 +40,7 @@ export class FeedService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly world: WorldService,
+    private readonly themes: ThemeService,
   ) {}
 
   async listChannels(viewer: ViewerScope): Promise<Channel[]> {
@@ -108,9 +110,10 @@ export class FeedService {
     const page = hasMore ? rows.slice(0, query.limit) : rows;
 
     const ids = page.map((row) => row.id);
-    const [interactions, likeCounts] = await Promise.all([
+    const [interactions, likeCounts, names] = await Promise.all([
       this.interactionsFor(viewer, ids),
       this.likeCountsFor(ids),
+      this.themes.names(),
     ]);
 
     return {
@@ -118,7 +121,7 @@ export class FeedService {
         this.toFeedPost(
           { ...row, likeCount: likeCounts.get(row.id) ?? 0 },
           interactions,
-          { truncateBody: true },
+          { truncateBody: true, names },
         ),
       ),
       nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,
@@ -218,7 +221,7 @@ export class FeedService {
   private toFeedPost(
     row: Prisma.ContentItemGetPayload<{ include: typeof POST_INCLUDE }> & { likeCount?: number },
     interactions: Map<string, Set<InteractionType>>,
-    options: { truncateBody: boolean },
+    options: { truncateBody: boolean; names: UnitNames },
   ): FeedPost {
     const mine = interactions.get(row.id);
     const channel = row.feedPost!.channel;
@@ -255,6 +258,8 @@ export class FeedService {
       tags: row.tags.map((tag) => ({ id: tag.id, slug: tag.slug, label: tag.label })),
       districtName: row.district?.nameHe ?? null,
       districtColor: row.district?.color ?? null,
+      partners: partnerNamesFrom(options.names, row),
+      partnerIds: [...row.partnerDepartmentIds, ...row.partnerDistrictIds],
       publishedAt: (row.publishedAt ?? row.createdAt).toISOString(),
       likeCount: row.likeCount ?? 0,
       commentCount: row._count.comments,
@@ -285,7 +290,7 @@ export class FeedService {
     });
 
     return {
-      ...this.toFeedPost({ ...row, likeCount }, interactions, { truncateBody: false }),
+      ...this.toFeedPost({ ...row, likeCount }, interactions, { truncateBody: false, names: await this.themes.names() }),
       reward: firstRead ? { xp: RULES.xp.read, world: worldForChannel(row.feedPost.channel.slug) } : null,
     };
   }
@@ -376,7 +381,7 @@ export class FeedService {
       include: POST_INCLUDE,
     });
 
-    return this.toFeedPost({ ...created, likeCount: 0 }, new Map(), { truncateBody: false });
+    return this.toFeedPost({ ...created, likeCount: 0 }, new Map(), { truncateBody: false, names: await this.themes.names() });
   }
 
   private scopedAudience(viewer: ViewerScope, requested?: Audience): Audience {

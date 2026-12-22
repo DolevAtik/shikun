@@ -114,7 +114,9 @@ function AvatarBody({
           name="avatar-backdrop"
           legend={t("avatar.backdrop")}
           unlock={backdrop}
-          options={Object.keys(AVATAR_BACKDROP_SWATCH) as AvatarBackdrop[]}
+          options={(Object.keys(AVATAR_BACKDROP_SWATCH) as AvatarBackdrop[]).filter(
+            (id) => id !== "mosaic" || progress.mosaicBackdrop || progress.avatar.backdrop === "mosaic",
+          )}
           value={progress.avatar.backdrop}
           swatch={(id) => AVATAR_BACKDROP_SWATCH[id]}
           label={(id) => t(`avatar.backdrops.${id}`)}

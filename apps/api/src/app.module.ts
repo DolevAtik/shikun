@@ -15,6 +15,7 @@ import { MediaModule } from "./media/media.module";
 import { OrgModule } from "./org/org.module";
 import { ProgressionModule } from "./progression/progression.module";
 import { ServicesModule } from "./services/services.module";
+import { ThemeModule } from "./theme/theme.module";
 import { WorldModule } from "./world/world.module";
 
 @Module({
@@ -33,6 +34,7 @@ import { WorldModule } from "./world/world.module";
     OrgModule,
     MediaModule,
     AdminModule,
+    ThemeModule,
   ],
   controllers: [HealthController],
   providers: [

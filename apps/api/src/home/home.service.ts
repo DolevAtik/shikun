@@ -5,6 +5,8 @@ import { audienceMatches, audienceWhere, toAudience } from "../audience/audience
 import { PrismaService } from "../common/prisma/prisma.service";
 import { mapPool, TtlCache } from "../common/ttl-cache";
 import { toUserSummary, USER_INCLUDE } from "../users/user.mapper";
+import { isCrossUnit, isJoint } from "../theme/cross-unit";
+import { ThemeService } from "../theme/theme.service";
 import { BADGE_META } from "./badges";
 
 /** Fallback item counts when a section config does not set its own. */
@@ -29,7 +31,10 @@ const SECTION_CONCURRENCY = 4;
 export class HomeService {
   private readonly sectionConfigCache = new TtlCache<HomeSectionConfig[]>(SECTION_CONFIG_TTL_MS);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly themes: ThemeService,
+  ) {}
 
   /**
    * One request returns the whole of Home, already resolved against the viewer.
@@ -188,6 +193,7 @@ export class HomeService {
               imageUrl: row.event!.imageUrl,
               attendeeCount: row._count.registrations,
               isRegistered: row.registrations.length > 0,
+              isJoint: isJoint(row),
             })),
           },
         };
@@ -258,6 +264,9 @@ export class HomeService {
               take: limit,
             });
         if (items.length === 0) return null;
+        const partners = new Map(
+          await Promise.all(items.map(async (project) => [project.id, await this.themes.partnerNames(project)] as const)),
+        );
         return {
           ...base,
           type: "PROJECTS",
@@ -272,6 +281,7 @@ export class HomeService {
               progress: project.progress,
               housingUnits: project.housingUnits,
               imageUrl: project.imageUrl,
+              partners: partners.get(project.id) ?? [],
             })),
           },
         };
@@ -351,6 +361,7 @@ export class HomeService {
                   ? null
                   : Math.max(0, row.training!.capacity - row._count.registrations),
               isRegistered: row.registrations.length > 0,
+              isJoint: isJoint(row),
             })),
           },
         };
@@ -364,11 +375,17 @@ export class HomeService {
 
       case "RECOGNITION": {
         const rows = await this.prisma.recognition.findMany({
-          include: { recipient: { include: USER_INCLUDE } },
+          include: {
+            recipient: { include: USER_INCLUDE },
+            giver: { include: USER_INCLUDE },
+          },
           orderBy: { awardedAt: "desc" },
           take: limit,
         });
         if (rows.length === 0) return null;
+        // The giver by name, and for a cross-unit thanks the two units as well.
+        const unitName = (person: { district: { nameHe: string } | null; department: { nameHe: string } | null }) =>
+          person.district?.nameHe ?? person.department?.nameHe ?? null;
         return {
           ...base,
           type: "RECOGNITION",
@@ -379,9 +396,16 @@ export class HomeService {
               badge: BADGE_META[row.badge],
               reason: row.reason,
               awardedAt: row.awardedAt.toISOString(),
+              giver: row.giver ? toUserSummary(row.giver) : null,
+              ...crossUnitLine(row, unitName),
             })),
           },
         };
+      }
+
+      case "MONTHLY_THEME": {
+        const data = await this.themes.section(viewer, now);
+        return data ? { ...base, type: "MONTHLY_THEME", data } : null;
       }
 
       default:
@@ -450,4 +474,24 @@ function greetingFor(now: Date): "MORNING" | "AFTERNOON" | "EVENING" {
   if (hour < 12) return "MORNING";
   if (hour < 18) return "AFTERNOON";
   return "EVENING";
+}
+
+/**
+ * "מאגף התכנון למחוז חיפה" — only when the thanks crossed a unit line, and only
+ * when both sides have a unit worth naming. A district names the person's unit
+ * before a department does, because that is how people locate each other.
+ */
+function crossUnitLine(
+  row: {
+    crossUnit: boolean;
+    giver: { departmentId: string | null; districtId: string | null; organizationId: string | null; district: { nameHe: string } | null; department: { nameHe: string } | null } | null;
+    recipient: { departmentId: string | null; districtId: string | null; organizationId: string | null; district: { nameHe: string } | null; department: { nameHe: string } | null };
+  },
+  unitName: (person: { district: { nameHe: string } | null; department: { nameHe: string } | null }) => string | null,
+): { fromUnit: string | null; toUnit: string | null } {
+  if (!row.crossUnit || !row.giver || !isCrossUnit(row.giver, row.recipient)) return { fromUnit: null, toUnit: null };
+  const fromUnit = unitName(row.giver);
+  const toUnit = unitName(row.recipient);
+  if (!fromUnit || !toUnit || fromUnit === toUnit) return { fromUnit: null, toUnit: null };
+  return { fromUnit, toUnit };
 }

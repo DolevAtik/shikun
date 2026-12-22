@@ -1,8 +1,9 @@
 import { setRequestLocale } from "next-intl/server";
-import type { DashboardRange, WorldMetrics } from "@moch/contracts";
+import type { DashboardRange, ThemeAnalytics, WorldMetrics } from "@moch/contracts";
 import { DashboardRangeSchema } from "@moch/contracts";
 import { WorldMetricsView } from "@/components/world/WorldMetricsView";
-import { serverFetchOrLogin } from "@/lib/api";
+import { ThemeAnalyticsCard } from "@/components/theme/ThemeAnalyticsCard";
+import { serverFetch, serverFetchOrLogin } from "@/lib/api";
 
 export default async function AnalyticsPage({
   params,
@@ -16,7 +17,16 @@ export default async function AnalyticsPage({
   setRequestLocale(locale);
 
   const range: DashboardRange = DashboardRangeSchema.catch("30d").parse(query.range);
-  const initial = await serverFetchOrLogin<WorldMetrics>(`/admin/world/metrics?range=${range}`, locale);
+  const [initial, theme] = await Promise.all([
+    serverFetchOrLogin<WorldMetrics>(`/admin/world/metrics?range=${range}`, locale),
+    // The theme block is extra: if it fails, the rest of the page still renders.
+    serverFetch<ThemeAnalytics>("/admin/theme-analytics").catch(() => null),
+  ]);
 
-  return <WorldMetricsView initial={initial} initialRange={range} />;
+  return (
+    <div className="space-y-8">
+      <ThemeAnalyticsCard data={theme} />
+      <WorldMetricsView initial={initial} initialRange={range} />
+    </div>
+  );
 }

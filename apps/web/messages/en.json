@@ -46,7 +46,8 @@
       "CAREERS": "Career opportunities",
       "TRAININGS": "Training",
       "BIRTHDAYS": "Birthdays",
-      "RECOGNITION": "Recognition"
+      "RECOGNITION": "Recognition",
+      "MONTHLY_THEME": "This month's theme"
     },
     "seeAll": "See all {section}",
     "readMore": "Read more",
@@ -77,7 +78,8 @@
       "IN_PERSON": "In person",
       "HYBRID": "Hybrid"
     },
-    "empty": "Nothing new for you right now."
+    "empty": "Nothing new for you right now.",
+    "recognitionLine": "<b>{giver}</b> thanks <b>{recipient}</b>"
   },
   "services": {
     "title": "Services",
@@ -350,7 +352,8 @@
         "sand": "Sand",
         "sky": "Sky",
         "olive": "Olive",
-        "dusk": "Dusk"
+        "dusk": "Dusk",
+        "mosaic": "Mosaic"
       },
       "outfits": {
         "terracotta": "Terracotta",
@@ -450,7 +453,8 @@
         "KNOWLEDGE_SHARER": "Sharing knowledge",
         "DISTRICT_AMBASSADOR": "Connecting districts",
         "VOLUNTEER": "Volunteering",
-        "MENTOR": "Mentoring"
+        "MENTOR": "Mentoring",
+        "BRIDGE_BUILDER": "Bridging units"
       },
       "reason": "In your words",
       "reasonPlaceholder": "What exactly they did, and why it helped",
@@ -596,5 +600,73 @@
     "aboutError": "Couldn't save: {message}",
     "aboutSaved": "Saved.",
     "aboutSavedXp": "Saved · {xp} in My World"
+  },
+  "theme": {
+    "strip": "This month: {name}",
+    "greeting": "This month's theme: {name}. Collaboration between the Ministry's units.",
+    "joint": "Joint session",
+    "partners": "With: {names}",
+    "crossUnit": "From {from} to {to}",
+    "section": {
+      "title": "This month's theme",
+      "spotlightKicker": "Unit of the week",
+      "spotlight": "Meet {unit}",
+      "askAbout": "Ask them about",
+      "directory": "Who to ask? The unit directory",
+      "storyKicker": "A collaboration story",
+      "goalKicker": "The whole Ministry's mosaic"
+    },
+    "goal": {
+      "label": "The whole Ministry's mosaic",
+      "progress": "The Ministry has filled {done} of {target}",
+      "reached": "The Ministry completed the mosaic",
+      "how": "Every read of this month's stories, every sign-up for a joint session and every thank-you to another unit adds a piece.",
+      "reward": "When it is complete: {reward}"
+    },
+    "feed": {
+      "filter": "Collaboration",
+      "thankTeam": "Thank the team",
+      "thankTeamHint": "Read about joint work? You can thank the people who did it."
+    },
+    "directory": {
+      "title": "Who to ask?",
+      "intro": "What each unit does, and what you can ask it about.",
+      "search": "Search a unit, topic or name",
+      "askAbout": "Ask about",
+      "people": "People you can ask",
+      "peopleHint": "Employees who chose to share what they can help with.",
+      "empty": "No unit matches.",
+      "noPeople": "Nobody has shared this topic yet.",
+      "serviceTitle": "Who to ask in another unit?",
+      "serviceSub": "The unit directory: what each unit does and what to ask it",
+      "back": "Back to services"
+    },
+    "askMe": {
+      "title": "Ask me about…",
+      "hint": "Up to 5 topics. People in other units can find you in the unit directory. Remove them any time.",
+      "add": "Add",
+      "placeholder": "e.g. tenders",
+      "save": "Save",
+      "saved": "Saved",
+      "empty": "No topics yet.",
+      "remove": "Remove {topic}",
+      "label": "New topic",
+      "error": "Saving failed. Try again."
+    },
+    "memories": {
+      "title": "I took part in…",
+      "item": "{name}, {month}"
+    },
+    "myWorld": {
+      "participated": "You took part in “{name}”",
+      "notYet": "“{name}”: read this month's story or sign up for a joint session",
+      "mosaicTitle": "The whole Ministry's mosaic",
+      "read": "This month's stories"
+    },
+    "recapUnits": "You worked with {count, plural, one {one other unit} other {# other units}} this month",
+    "backdrop": "Mosaic",
+    "reasonPrompt": "How did they help you?",
+    "giverUnit": "From {unit}",
+    "login": "This month: {name}. {tagline}"
   }
 }
