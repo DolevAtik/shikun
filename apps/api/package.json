@@ -17,7 +17,9 @@
     "db:backfill-media:prod": "tsx prisma/backfill-media.ts",
     "db:reset": "dotenv -e ../../.env -- prisma db push --force-reset && pnpm db:seed",
     "db:deploy": "prisma migrate deploy",
-    "db:seed:prod": "tsx prisma/seed.ts"
+    "db:seed:prod": "tsx prisma/seed.ts",
+    "db:seed:theme": "tsx prisma/seed-theme.ts",
+    "db:seed:theme:api": "tsx prisma/seed-theme-api.ts"
   },
   "prisma": {
     "seed": "dotenv -e ../../.env -- tsx prisma/seed.ts"
